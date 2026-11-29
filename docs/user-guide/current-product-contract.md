@@ -106,6 +106,11 @@ cross-harness delegation, or independent check attestation.
 
 ## Maturity
 
+The strongest supported path is local governed execution with durable evidence and WorkReports.
+The hosted API/worker is a single-tenant no-write alpha, not production hosting.
+External writes are limited to explicit GitHub sandbox paths for PR comments and managed draft PRs.
+Side-effect governance is implemented on documented paths; it is not general provider automation.
+
 - **Release preparation identity:** `0.4.0-preview.1`.
 - **Release title:** Continuity of Authority Developer Preview.
 - **Next release scope:** bounded local onboarding, governed validation/report

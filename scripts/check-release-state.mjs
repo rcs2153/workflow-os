@@ -1,5 +1,6 @@
 import { access, readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -39,6 +40,50 @@ function isBoundedIdentifier(value) {
 
 function fail(errors) {
   throw new Error(`Release state validation failed:\n- ${errors.join("\n- ")}`);
+}
+
+// A release's source ZIP/tar URLs and Actions artifacts are not release assets.
+export function validatePublicReleaseDownloads({ state, release, tagCommit }) {
+  if (release?.tag_name !== `v${state.version}` || release?.draft !== false ||
+      release?.prerelease !== true || !isPositiveInteger(release?.id) ||
+      !isExactCommit(tagCommit) || tagCommit !== state.candidate_source_commit) {
+    fail(["the public prerelease and resolved tag must match the exact candidate"]);
+  }
+  if (!Array.isArray(release.assets)) {
+    fail(["the public release must provide an attached asset inventory"]);
+  }
+  if (state.candidates?.length !== candidateTargets.size ||
+      ![...candidateTargets].every((target) => state.candidates.some((candidate) =>
+        candidate.target === target &&
+        candidate.archive_name === `workflow-os-v${state.version}-${target}.tar.gz` &&
+        isSha256(candidate.archive_sha256)))) {
+    fail(["public download verification requires the complete candidate pair"]);
+  }
+  const assets = new Map(release.assets.map((asset) => [asset?.name, asset]));
+  if (assets.size !== release.assets.length ||
+      new Set(release.assets.map((asset) => asset?.id)).size !== release.assets.length) {
+    fail(["duplicate attached release assets"]);
+  }
+  const errors = [];
+  for (const candidate of state.candidates) {
+    const archive = candidate.archive_name;
+    const checksum = `${candidate.archive_sha256}  ${archive}\n`;
+    const checksumDigest = createHash("sha256").update(checksum).digest("hex");
+    for (const [name, digest, size] of [
+      [archive, candidate.archive_sha256],
+      [`${archive}.sha256`, checksumDigest, Buffer.byteLength(checksum)],
+    ]) {
+      const asset = assets.get(name);
+      if (!isPositiveInteger(asset?.id) || asset?.state !== "uploaded" ||
+          !isPositiveInteger(asset?.size) || (size !== undefined && asset.size !== size) ||
+          asset.digest !== `sha256:${digest}`) {
+        errors.push(`public release asset ${name} is missing, incomplete, or does not match the candidate`);
+      }
+    }
+  }
+  if (errors.length > 0) {
+    fail(errors);
+  }
 }
 
 export function validateReleaseStateSnapshot({
@@ -272,6 +317,11 @@ export function validateReleaseStateSnapshot({
 }
 
 async function run() {
+  const args = process.argv.slice(2);
+  if (args.length !== 0 && (args.length !== 4 || args[0] !== "--public-release" ||
+      args[2] !== "--tag-commit")) {
+    throw new Error("Usage: node scripts/check-release-state.mjs [--public-release <json> --tag-commit <commit>]");
+  }
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   const state = JSON.parse(await readFile(resolve(root, releaseStatePath), "utf8"));
   const packageManifest = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
@@ -305,6 +355,11 @@ async function run() {
   });
 
   console.log(`Release state is consistent for ${state.version}.`);
+  if (args.length > 0) {
+    const release = JSON.parse(await readFile(args[1], "utf8"));
+    validatePublicReleaseDownloads({ state, release, tagCommit: args[3] });
+    console.log(`Public release downloads match the exact native candidate pair for ${state.version}.`);
+  }
 }
 
 if (resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {

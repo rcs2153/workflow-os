@@ -86,8 +86,8 @@ phase` language does not supersede the active queue.
 
 | Stage | Status |
 | --- | --- |
-| Now | Fix [P0 receipt-preserving filesystem-to-SQLite migration](#preview-migration-release-blocker). Preview admission is denied and publication remains unauthorized. |
-| Next | Correct the recorded adopter-facing truth and authoring guidance; freeze and verify a replacement pair and rerun the independent adoption path before separate admission and publication decisions. Then return to the [finite cross-harness proof](#cross-harness-exit-criteria) and scoped v1 decision. The intended-host gate remains unmet. |
+| Now | Fix the inactive-draft authoring handoff with exact safe commands. [Receipt-preserving migration](#preview-migration-release-blocker) merged in #1007; public capability and download claims now have [documentation and release checks](docs/release/RELEASE_PROCESS.md#public-download-evidence). Preview admission is denied and publication remains unauthorized. |
+| Next | Freeze and verify a replacement pair and rerun the independent adoption path before separate admission and publication decisions. Then return to the [finite cross-harness proof](#cross-harness-exit-criteria) and scoped v1 decision. The intended-host gate remains unmet. |
 | After Scoped V1 Decision | [Authority Continuation Profile Phases 1–3](#post-v1-authority-continuation-tranche), then the first bounded cross-host proof. |
 | Later | Terminal proof, federation, comparative evaluation, reasoning lineage, and [broader runtime and provider work](#later-strategic-capabilities). |
 | Closed | [Hosted partial-run recovery](docs/concepts/HOSTED_PARTIAL_RUN_CREATION_FINAL_ACCEPTANCE.md), [public positioning](https://github.com/rcs2153/workflow-os/pull/907), and the [four independently reverified local fixes](#closed-evaluation-findings). These do not admit hosted production, live dispatch, or publication. |
