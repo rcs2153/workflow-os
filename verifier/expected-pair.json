@@ -1,0 +1,21 @@
+{
+  "source": "7c5e58012c5861637f0527716ecb358e83e7288b",
+  "version": "0.4.0-preview.1",
+  "repository_id": 1248365461,
+  "pair": [
+    {
+      "target": "x86_64-unknown-linux-musl",
+      "os": "linux",
+      "run": 46251990253,
+      "job_id": 141312064021,
+      "artifact": 15306920286,
+      "name": "workflow-os-v0.4.0-preview.1-linux-7c5e58012c5861637f0527716ecb358e83e7288b",
+      "size": 6386422,
+      "zip": "8f803217f7ef7a09d1be0561cbbf8ca7a01cd32d7d99c9ab8dba467bc3c426a0",
+      "expires_at": "2026-12-06T10:24:56Z",
+      "created_at": "2026-11-29T10:24:57Z",
+      "actor": "rcs2153",
+      "run_created_at": "2026-11-29T10:22:21Z"
+    }
+  ]
+}
