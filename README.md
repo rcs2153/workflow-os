@@ -216,9 +216,11 @@ cargo build --release -p workflow-cli --bin workflow-os
 export WORKFLOW_OS="$PWD/target/release/workflow-os"
 ```
 
-Published preview archives and checksums are available from
-[GitHub Releases](https://github.com/rcs2153/workflow-os/releases). The current
-source tree may be newer than the latest published preview.
+[GitHub Releases](https://github.com/rcs2153/workflow-os/releases) currently
+provides GitHub-generated source archives only. The published previews have
+no attached native binaries or checksum files. Build the CLI from source;
+the current source tree may be newer than the latest published preview.
+See the [download verification policy](docs/release/RELEASE_PROCESS.md#public-download-evidence).
 
 From a repository you want to govern:
 
@@ -281,6 +283,11 @@ Not every Core capability is exposed through the CLI. The
 distinguishes public execution paths from reviewed internal foundations.
 
 ## Current Boundaries
+
+The strongest supported path is local governed execution with durable evidence and WorkReports.
+The hosted API/worker is a single-tenant no-write alpha, not production hosting.
+External writes are limited to explicit GitHub sandbox paths for PR comments and managed draft PRs.
+Side-effect governance is implemented on documented paths; it is not general provider automation.
 
 Workflow OS is not an agent runtime, prompt router, agent swarm, CI system, or
 general automation engine. The current preview does not provide production

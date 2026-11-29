@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 
-import { validateReleaseStateSnapshot } from "./check-release-state.mjs";
+import { validatePublicReleaseDownloads, validateReleaseStateSnapshot } from "./check-release-state.mjs";
+import { productBoundaryPaths, validateProductSurface } from "./check-product-surface.mjs";
 
 const finalCommit = "0d5a9c2ae26f42fc4efa907942a66e49a9e41c59";
 const workflowCommit = "b0bbb4994c8b6b9816e43e38eae8cd17005e908a";
@@ -10,6 +12,83 @@ const candidateCommit = "33a77cb27fb989cb4e1695788df5eee591695aa6";
 const checklistPath = "docs/release/0.4.0-preview.1_RELEASE_CHECKLIST.md";
 const candidateReportPath = "docs/concepts/0.4.0-preview.1_NATIVE_CANDIDATE_PRODUCTION_REPORT.md";
 const transferReportPath = "docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md";
+
+function publicDownloadsFixture() {
+  const { state } = fixture();
+  const assets = state.candidates.flatMap((candidate, index) => {
+    const archive = candidate.archive_name;
+    const checksum = `${candidate.archive_sha256}  ${archive}\n`;
+    return [
+      { id: index * 2 + 1, name: archive, state: "uploaded", size: 4096, digest: `sha256:${candidate.archive_sha256}` },
+      { id: index * 2 + 2, name: `${archive}.sha256`, state: "uploaded", size: Buffer.byteLength(checksum), digest: `sha256:${createHash("sha256").update(checksum).digest("hex")}` },
+    ];
+  });
+  return {
+    state,
+    tagCommit: state.candidate_source_commit,
+    release: { id: 123, tag_name: `v${state.version}`, draft: false, prerelease: true, assets },
+  };
+}
+
+test("validates observed native release assets and exact checksum text", () => {
+  assert.doesNotThrow(() => validatePublicReleaseDownloads(publicDownloadsFixture()));
+});
+
+test("source URLs, Actions output, and incomplete uploads cannot stand in for release assets", () => {
+  const input = publicDownloadsFixture();
+  input.release.tarball_url = "https://api.github.com/repos/rcs2153/workflow-os/tarball/example";
+  input.release.assets = [];
+  assert.throws(() => validatePublicReleaseDownloads(input), /asset .*missing/);
+  const incomplete = publicDownloadsFixture();
+  incomplete.release.assets[0].state = "starter";
+  assert.throws(() => validatePublicReleaseDownloads(incomplete), /asset .*incomplete/);
+});
+
+test("rejects publication with wrong archive or checksum digest and missing checksum metadata", () => {
+  for (const index of [0, 1]) {
+    const input = publicDownloadsFixture();
+    input.release.assets[index].digest = `sha256:${"f".repeat(64)}`;
+    assert.throws(() => validatePublicReleaseDownloads(input), /does not match the candidate/);
+  }
+  const missing = publicDownloadsFixture();
+  delete missing.release.assets[1].digest;
+  assert.throws(() => validatePublicReleaseDownloads(missing), /does not match the candidate/);
+});
+
+test("rejects draft releases, tag drift, and ambiguous or missing asset inventory", () => {
+  for (const mutate of [
+    (input) => { input.release.draft = true; },
+    (input) => { input.tagCommit = "f".repeat(40); },
+    (input) => { input.release.tag_name = "v0.3.0-preview.1"; },
+    (input) => { input.release.assets.push(input.release.assets[0]); },
+    (input) => { delete input.release.assets; },
+  ]) {
+    const input = publicDownloadsFixture();
+    mutate(input);
+    assert.throws(() => validatePublicReleaseDownloads(input), /Release state validation failed/);
+  }
+});
+
+test("product docs reject categorical capability drift and unsupported native-download claims", async () => {
+  const docs = new Map(await Promise.all(productBoundaryPaths.map(async (path) => [
+    path,
+    await readFile(new URL(`../${path}`, import.meta.url), "utf8"),
+  ])));
+  assert.doesNotThrow(() => validateProductSurface(docs));
+  const stale = new Map(docs);
+  stale.set("AGENTS.md", `${docs.get("AGENTS.md")}\n- hosted/distributed runtime;\n`);
+  assert.throws(() => validateProductSurface(stale), /categorically excludes/);
+  const broadened = new Map(docs);
+  const path = "docs/user-guide/current-product-contract.md";
+  broadened.set(path, docs.get(path).replace("single-tenant no-write alpha", "production multi-tenant runtime"));
+  assert.throws(() => validateProductSurface(broadened), /bounded product capability summary/);
+  const unavailable = new Map(docs);
+  unavailable.set("README.md", docs.get("README.md").replace(
+    /GitHub-generated source archives only\. The published previews have\s+no attached native binaries or checksum files\./,
+    "Published preview archives and checksums are available.",
+  ));
+  assert.throws(() => validateProductSurface(unavailable), /source-only release downloads/);
+});
 
 function fixture() {
   const finalReport = "Merged through PR #712 at 0d5a9c2ae26f42fc4efa907942a66e49a9e41c59.";

@@ -39,15 +39,19 @@ Do not:
 
 Workflow OS currently supports local kernel execution, sequential multi-step runs, approvals, durable local state, selected evidence/report foundations, and explicit local check handler infrastructure.
 
+The strongest supported path is local governed execution with durable evidence and WorkReports.
+The hosted API/worker is a single-tenant no-write alpha, not production hosting.
+External writes are limited to explicit GitHub sandbox paths for PR comments and managed draft PRs.
+Side-effect governance is implemented on documented paths; it is not general provider automation.
+
 It does not currently provide:
 
 - recursive agents;
 - agent swarms;
 - production nested harness execution;
-- hosted/distributed runtime;
+- production distributed execution;
 - automatic local check execution by default;
-- write-capable adapters;
-- side-effect boundary implementation;
+- broad write-capable adapters;
 - production self-hosting;
 - Level 3/4 autonomy by default.
 

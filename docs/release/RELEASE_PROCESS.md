@@ -59,6 +59,32 @@ immutable identity because the public `v0.3.0-preview.1` tag remains bound to
 its original source commit. Version alignment does not itself authorize a tag,
 artifact, package, GitHub Release, or announcement.
 
+### Public Download Evidence
+
+The published `v0.2.0-preview.1` and `v0.3.0-preview.1` prereleases were
+observed on November 29, 2026 with no attached assets (GitHub release IDs
+`342028523` and `430452229`). Their GitHub-generated source downloads are
+not native binaries or checksum files. Build from source for those previews.
+
+After an authorized publication, capture the current public GitHub release
+JSON for the exact tag and resolve that tag, peeling it if annotated, to its
+actual commit separately. Before adding a native-download claim in the README,
+release notes, or announcement, verify that evidence against the committed
+release record:
+
+```sh
+node scripts/check-release-state.mjs --public-release /path/to/public-release.json --tag-commit <resolved-tag-commit>
+```
+
+Use the commit hash in place of the angle-bracket placeholder. The checker
+requires each native archive and its corresponding checksum file as attached
+uploaded assets, with digests matching the candidate archive and the exact
+packager checksum text. This offline check verifies the supplied observation;
+maintainers must collect it from the public release and record when it was
+observed. Update the README source-only statement and its documentation check
+together only after verification. An Actions artifact, draft release, planned
+attachment, or GitHub-generated source archive is not publication evidence.
+
 A local-kernel-preview release is acceptable when:
 
 - the release is clearly labeled as a local kernel preview
