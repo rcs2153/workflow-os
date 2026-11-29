@@ -18,6 +18,65 @@
 
 This command is an authoring surface. It is designed to help a maintainer or agent understand what would need to be authored before a recommendation can become active governance. Draft file output is explicit and review-only; active promotion is a separate explicit mutation boundary.
 
+## First-Use Workflow
+
+1. Run `workflow-os first-run` from the initialized repository, then follow
+   its recommendation detail or authoring preview. Both print a suggested
+   inactive draft path and a read-only command to preview that exact path:
+
+   ```sh
+   workflow-os author workflow --from-recommendation first_run.repo_implementation --output workflows/drafts/repo-implementation.workflow.yml --dry-run
+   ```
+
+2. To create the inactive draft, explicitly run the same command without
+   `--dry-run`. This writes one file and refuses overwrites. Review the
+   generated obligations and finish the draft's identity, ownership,
+   escalation, triggers, steps, policies, and evidence details before
+   attempting promotion. Follow the printed preflight command:
+
+   ```sh
+   workflow-os author workflow preflight --draft workflows/drafts/repo-implementation.workflow.yml
+   ```
+
+3. Fix any blockers and rerun preflight. Once it passes, set `DECISION`,
+   `REVIEWER`, and `REASON` to the actual steward's decision, actor ID, and
+   review reason. Preview the decision first. No decision is assumed.
+
+   ```sh
+   workflow-os author workflow steward-review --draft workflows/drafts/repo-implementation.workflow.yml --decision "$DECISION" --reviewer "$REVIEWER" --reason "$REASON"
+   ```
+
+4. To record a reviewed decision, rerun with `--persist-stewardship`. Only
+   an unchanged draft with an approved decision can proceed to promotion.
+   The approved record's output prints a promotion **dry run**, with the
+   exact catalog root and stewardship decision ID. To do this manually, set
+   `STEWARDSHIP_ID` to the printed ID:
+
+   ```sh
+   workflow-os author workflow promote --draft workflows/drafts/repo-implementation.workflow.yml --reviewer "$REVIEWER" --reason "$REASON" --persist-catalog-record --stewardship-decision-id "$STEWARDSHIP_ID" --dry-run
+   ```
+
+   Removing `--dry-run` is a separate, explicit choice to write an active
+   workflow and matching catalog record. It does not execute that workflow.
+5. Validate and inspect the catalog; preview repairs or archive the inactive
+   draft only after verifying its status. Repairs are suggestions, not writes.
+   The archive command below is a preview; only an explicit rerun without
+   `--dry-run` moves an eligible draft.
+
+   ```sh
+   workflow-os validate
+   workflow-os author workflow catalog-status
+   workflow-os author workflow catalog-repair --dry-run
+   workflow-os author workflow draft-status --draft workflows/drafts/repo-implementation.workflow.yml
+   workflow-os author workflow archive-draft --draft workflows/drafts/repo-implementation.workflow.yml --reviewer "$REVIEWER" --reason "$REASON" --dry-run
+   ```
+
+   When promotion recorded a stewardship ID, its suggested archive preview
+   includes the matching `--persist-archive-record` and stewardship ID. Use
+   the same catalog root throughout if you override the default. Leaving a
+   draft inactive or deciding that it needs changes is valid; none of these
+   previews runs a workflow or calls a provider.
+
 ## Usage
 
 ```sh

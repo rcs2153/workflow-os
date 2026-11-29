@@ -2791,6 +2791,84 @@ fn author_workflow_dry_run_rejects_secret_like_recommendation_without_leakage() 
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
+fn first_run_authoring_handoff_connects_inactive_draft_to_catalog_review() {
+    let project = TestProject::new("cold-authoring-handoff");
+    let init = workflow_os(&project, &["init-repo-governance"]);
+    assert!(init.status.success(), "{}", stderr(&init));
+    let first = workflow_os(&project, &["first-run"]);
+    assert!(first.status.success(), "{}", stderr(&first));
+    let draft = project
+        .path()
+        .join("workflows/drafts/repo-implementation.workflow.yml");
+    let active = project
+        .path()
+        .join("workflows/repo-implementation.workflow.yml");
+    let catalog = project.path().join(".workflow-os/catalog");
+    let follow = |output: &Output, label: &str, reviewed_write: bool| -> Output {
+        let text = stdout(output);
+        let command = text
+            .lines()
+            .find_map(|line| line.trim().strip_prefix(label))
+            .expect("exact next command is shown")
+            .strip_prefix("workflow-os ")
+            .expect("command is scoped to workflow-os");
+        let args = command
+            .split_whitespace()
+            .filter(|arg| !reviewed_write || *arg != "--dry-run")
+            .map(|arg| match arg {
+                "\"$DECISION\"" => "approved-for-promotion",
+                "\"$REVIEWER\"" => "user/workflow-steward",
+                "\"$REASON\"" => "reviewed-disposable-authoring-fixture",
+                other => other,
+            })
+            .collect::<Vec<_>>();
+        let result = workflow_os(&project, &args);
+        assert!(result.status.success(), "{}", stderr(&result));
+        result
+    };
+
+    let detail = follow(&first, "- inspect_recommendation: ", false);
+    let preview = follow(&first, "- preview_authoring: ", false);
+    let file_preview = follow(&detail, "preview_draft_command: ", false);
+    assert!(stdout(&preview).contains(
+        "explicit_draft_write_command: workflow-os author workflow --from-recommendation first_run.repo_implementation --output workflows/drafts/repo-implementation.workflow.yml"
+    ));
+    assert!(!draft.exists());
+    assert!(!active.exists());
+    assert!(!catalog.exists());
+    let written = follow(&file_preview, "explicit_draft_write_command: ", false);
+    assert!(draft.is_file());
+    assert!(!active.exists());
+    assert!(!catalog.exists());
+
+    // Model the maintainer filling the explicitly unresolved draft fields.
+    write_promotable_workflow_draft(&project);
+    let preflight = follow(&written, "preflight_command: ", false);
+    let review = follow(&preflight, "steward_review_command: ", false);
+    assert!(!catalog.exists());
+    assert!(!active.exists());
+    let persisted = follow(&review, "explicit_stewardship_record_command: ", false);
+    assert!(catalog.is_dir());
+    assert!(!active.exists());
+    follow(&persisted, "promotion_preview_command: ", false);
+    assert!(!active.exists());
+    // Only the test's explicit decision to drop --dry-run writes the active file.
+    let promoted = follow(&persisted, "promotion_preview_command: ", true);
+    assert!(active.is_file());
+    let status = follow(&promoted, "catalog_status_command: ", false);
+    follow(&status, "repair_preview_command: ", false);
+    follow(&promoted, "archive_preview_command: ", false);
+    assert!(draft.is_file());
+    let archived = follow(&promoted, "archive_preview_command: ", true);
+    assert!(stdout(&archived).contains("archive_records_written: true"));
+    follow(&archived, "validate_command: ", false);
+    assert!(!draft.exists());
+    assert!(active.is_file());
+    assert!(!project.state_root().exists());
+}
+
+#[test]
 fn author_workflow_output_dry_run_is_non_mutating() {
     let project = TestProject::new("author-workflow-output-dry-run");
     let init = workflow_os(&project, &["init-repo-governance"]);
