@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
@@ -10,13 +11,17 @@ use super::{
     encode_key, read_json, ApprovalPresentationIdRecord, EventIdRecord, IdempotencyResult,
     LocalStateBackend, LocalStateIssueSeverity, LockLease, ProjectStateRecord, SideEffectIdRecord,
 };
+use crate::governance_decision_authority_receipt_store::{
+    encoded_id_file_name, RECEIPT_RECORDS_DIR, RECEIPT_STATE_DIR,
+};
 use crate::immutable_run_bundle_store::{
     GOVERNANCE_ASSESSMENT_BINDINGS_DIR, LOCAL_CHECK_EVIDENCE_ASSURANCE_PROJECTIONS_DIR,
     MANIFESTS_DIR,
 };
 use crate::{
     AdapterRuntimeAuditRecord, AdapterRuntimeObservabilityRecord, ApprovalPresentationRecord,
-    ApprovalRequest, LocalImmutableRunBundleStore, PolicyAuditRecord, SideEffectRecord,
+    ApprovalRequest, EventLogStore, LocalImmutableRunBundleStore,
+    PersistedGovernanceDecisionAuthorityReceiptRecord, PolicyAuditRecord, SideEffectRecord,
     StateMigrationCompatibilityFinding, StateMigrationDigest, StateMigrationFindingCode,
     StateMigrationFindingSeverity, StateMigrationInventory, StateMigrationRecordCount,
     StateMigrationRecordFamily, WorkReportArtifactRecord, WorkflowOsError, WorkflowRunEvent,
@@ -25,6 +30,7 @@ use crate::{
 
 const IMMUTABLE_BUNDLE_CONTENT_DIRS: [&str; 2] =
     ["definition-records", "local-check-declaration-set-records"];
+const MAX_AUTHORITY_RECEIPT_BYTES: u64 = 64 * 1024;
 
 #[derive(Clone)]
 struct FamilyAccumulator {
@@ -93,9 +99,16 @@ impl LocalStateBackend {
     /// result itself cannot be constructed.
     #[allow(clippy::too_many_lines)]
     pub fn inspect_migration_inventory(&self) -> Result<StateMigrationInventory, WorkflowOsError> {
+        let receipt_family = StateMigrationRecordFamily::GovernanceDecisionAuthorityReceipts;
+        let receipt_root_present = !self
+            .root()
+            .join(RECEIPT_STATE_DIR)
+            .symlink_metadata()
+            .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
         let mut accumulators = StateMigrationRecordFamily::all()
             .iter()
             .copied()
+            .filter(|family| *family != receipt_family || receipt_root_present)
             .map(|family| (family, FamilyAccumulator::new(family)))
             .collect::<BTreeMap<_, _>>();
         let mut findings = Vec::new();
@@ -252,6 +265,9 @@ impl LocalStateBackend {
             |_| None,
         );
         self.scan_immutable_bundles(&mut accumulators, &mut findings);
+        if receipt_root_present {
+            self.scan_governance_receipts(&mut accumulators, &mut findings);
+        }
         self.validate_side_effect_indexes(&mut accumulators, &mut findings);
         self.validate_approval_presentation_indexes(&mut accumulators, &mut findings);
 
@@ -263,7 +279,7 @@ impl LocalStateBackend {
         accumulators: &mut BTreeMap<StateMigrationRecordFamily, FamilyAccumulator>,
         findings: &mut Vec<StateMigrationCompatibilityFinding>,
     ) {
-        const KNOWN_ROOTS: [&str; 14] = [
+        const KNOWN_ROOTS: [&str; 15] = [
             "events",
             "event_ids",
             "snapshots",
@@ -278,6 +294,7 @@ impl LocalStateBackend {
             "side_effects",
             "approval_presentations",
             "immutable-run-bundles",
+            RECEIPT_STATE_DIR,
         ];
         let Some(entries) = directory_entries(self.root(), findings, None) else {
             invalidate_all(accumulators);
@@ -297,7 +314,9 @@ impl LocalStateBackend {
                 classify_unknown_entry(&entry, findings);
                 continue;
             }
-            validate_expected_directory(&entry, findings, None);
+            if name != RECEIPT_STATE_DIR {
+                validate_expected_directory(&entry, findings, None);
+            }
         }
         Self::inspect_group_root(
             &self.root().join("side_effects"),
@@ -536,6 +555,81 @@ impl LocalStateBackend {
             if !accumulator.update(&record) {
                 invalid_record(accumulator, findings, family);
             }
+        }
+    }
+
+    fn scan_governance_receipts(
+        &self,
+        accumulators: &mut BTreeMap<StateMigrationRecordFamily, FamilyAccumulator>,
+        findings: &mut Vec<StateMigrationCompatibilityFinding>,
+    ) {
+        let family = StateMigrationRecordFamily::GovernanceDecisionAuthorityReceipts;
+        let accumulator = family_accumulator(accumulators, family);
+        let root = self.root().join(RECEIPT_STATE_DIR);
+        let initial_findings = findings.len();
+        let Some(entries) = directory_entries(&root, findings, Some(family)) else {
+            accumulator.invalidate();
+            return;
+        };
+        let mut event_ids = BTreeSet::new();
+        for directory in entries {
+            if file_name(&directory).as_deref() != Some(RECEIPT_RECORDS_DIR) {
+                malformed_address(accumulator, findings, family);
+                continue;
+            }
+            let Some(paths) = directory_entries(&directory, findings, Some(family)) else {
+                continue;
+            };
+            for path in paths {
+                accumulator.discovered();
+                if !is_regular_file(&path, findings, Some(family)) {
+                    continue;
+                }
+                let mut bytes = Vec::new();
+                if fs::File::open(&path)
+                    .and_then(|file| {
+                        file.take(MAX_AUTHORITY_RECEIPT_BYTES + 1)
+                            .read_to_end(&mut bytes)
+                    })
+                    .is_err()
+                    || bytes.len() as u64 > MAX_AUTHORITY_RECEIPT_BYTES
+                {
+                    invalid_record(accumulator, findings, family);
+                    continue;
+                }
+                let Ok(record) = serde_json::from_slice::<
+                    PersistedGovernanceDecisionAuthorityReceiptRecord,
+                >(&bytes) else {
+                    invalid_record(accumulator, findings, family);
+                    continue;
+                };
+                if !event_ids.insert(record.approval_decision_event_id().clone()) {
+                    duplicate_identity(accumulator, findings, family);
+                    continue;
+                }
+                let address = encoded_id_file_name(record.receipt_id().as_str());
+                if file_name(&path).as_deref() != Some(address.as_str()) {
+                    malformed_address(accumulator, findings, family);
+                    continue;
+                }
+                if !self.read_events(record.run_id()).is_ok_and(|events| {
+                    events
+                        .iter()
+                        .any(|event| record.matches_approval_event(event))
+                }) {
+                    push_finding(
+                        findings,
+                        StateMigrationFindingSeverity::Blocker,
+                        StateMigrationFindingCode::IndexInconsistent,
+                        Some(family),
+                    );
+                    continue;
+                }
+                accumulator.update_opaque(&address, &bytes);
+            }
+        }
+        if findings.len() != initial_findings {
+            accumulator.invalidate();
         }
     }
 

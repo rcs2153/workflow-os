@@ -18973,7 +18973,7 @@ fn successful_governance_decision_authority_receipt_proof(
     }))
 }
 
-fn governance_decision_receipt_commitment<T: Serialize>(
+pub(crate) fn governance_decision_receipt_commitment<T: Serialize>(
     domain: &'static str,
     value: &T,
 ) -> Result<SpecContentHash, WorkflowOsError> {

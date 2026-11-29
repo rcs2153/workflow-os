@@ -1973,27 +1973,26 @@ fn authoritative_governance_approve_command(
         report: inputs.report,
         local_check_reference: inputs.local_check_reference,
     };
-    let receipt_store = LocalGovernanceDecisionAuthorityReceiptRecordStore::new(
-        invocation
-            .state_dir()
-            .join("governance-decision-authority-receipts"),
-    );
+    let receipt_store =
+        LocalGovernanceDecisionAuthorityReceiptRecordStore::for_local_state(invocation.state_dir());
     let projection_store = LocalApprovalProofMarkerAuditProjectionStore::new(
         invocation
             .state_dir()
             .join("audit-projections")
             .join("approval-proof-markers"),
     )?;
-    let result = decide_selected_project_validation_approval_envelope(
-        &executor,
-        &store,
-        &profile,
-        &receipt_store,
-        &backend,
-        &backend,
-        &projection_store,
-        request,
-    )?;
+    let result = backend.with_shared_writer_guard(|| {
+        decide_selected_project_validation_approval_envelope(
+            &executor,
+            &store,
+            &profile,
+            &receipt_store,
+            &backend,
+            &backend,
+            &projection_store,
+            request,
+        )
+    })?;
     let presentation = if result.run().snapshot.status == WorkflowRunStatus::WaitingForApproval {
         Some(persist_authoritative_governance_approval_presentation(
             invocation,
@@ -3815,7 +3814,12 @@ fn state_activate_sqlite_command(
                 "state migration verification receipt is invalid",
             )
         })?;
-    let backend = SqliteStateBackend::activate_verified_migration(destination, &receipt)?;
+    let source = LocalStateBackend::for_inspection(invocation.state_dir());
+    let backend = SqliteStateBackend::activate_verified_migration_with_source(
+        destination,
+        &receipt,
+        &source,
+    )?;
     let health = backend.health_check()?;
     if invocation.json {
         println!(

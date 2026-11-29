@@ -274,6 +274,14 @@ Use `state upgrade-sqlite` for an existing ready V9 SQLite database. A verified
 inactive V9 migration still requires `state activate-sqlite` with its original
 receipt; activation upgrades it atomically without rewriting the receipt.
 
+For receipt-bearing filesystem migrations, keep the original filesystem state
+at staging and activation. Pass the same project and, if overridden, the same
+`--state-dir` to both commands. Migration binds the authority receipt family
+to its verification result and checks its exact contents again at activation.
+Keep that state as the verified companion for later evidence reads; the
+receipts are not imported as SQLite runtime authority. The original V1
+migration format remains supported for receipt-free sources.
+
 Advanced Core compositions, hosted operations, and provider-write proof paths
 are not all exposed as stable CLI commands.
 

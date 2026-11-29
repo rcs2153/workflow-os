@@ -106,6 +106,10 @@ and bounded diagnostics without path or payload disclosure. Recheck filesystem,
 SQLite, shared PostgreSQL, hosted recovery and fresh checkout; check whether
 the shared and hosted stores preserve the same receipt family coherently.
 
+See the [receipt-preserving migration implementation report](docs/concepts/RECEIPT_PRESERVING_SQLITE_MIGRATION_REPORT.md).
+The attempted release remains denied. Verify the correction in the replacement
+candidate's independent downstream rerun before reconsidering admission.
+
 Separately queued from the same review: align root `AGENTS.md` with the
 actual local, hosted-alpha and narrow provider boundaries and add a
 product-surface truth check; guide the full inactive-draft lifecycle with

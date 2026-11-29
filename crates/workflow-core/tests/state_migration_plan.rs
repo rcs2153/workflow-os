@@ -7,28 +7,30 @@ use std::collections::BTreeSet;
 use workflow_core::{
     DurableStateBackendKind, StateMigrationDestinationId, StateMigrationDestinationPosture,
     StateMigrationDigest, StateMigrationDisposition, StateMigrationFindingCode,
-    StateMigrationFindingSeverity, StateMigrationId, StateMigrationInventory, StateMigrationPlan,
-    StateMigrationPlanVersion, StateMigrationRecordCount, StateMigrationRecordFamily,
-    StateMigrationResumePolicy, StateMigrationVerificationRequirement,
+    StateMigrationFindingSeverity, StateMigrationId, StateMigrationInventory,
+    StateMigrationInventoryVersion, StateMigrationPlan, StateMigrationPlanVersion,
+    StateMigrationRecordCount, StateMigrationRecordFamily, StateMigrationResumePolicy,
+    StateMigrationVerificationRequirement,
 };
 
 fn inventory_with_digest(seed: char) -> StateMigrationInventory {
-    let records = StateMigrationRecordFamily::all()
-        .iter()
-        .copied()
-        .map(|family| {
-            StateMigrationRecordCount::new(
-                family,
-                family.disposition(),
-                0,
-                Some(
-                    StateMigrationDigest::new(seed.to_string().repeat(64))
-                        .expect("valid family digest"),
-                ),
-            )
-            .expect("valid family record")
-        })
-        .collect();
+    let records =
+        StateMigrationRecordFamily::for_inventory_version(StateMigrationInventoryVersion::V1)
+            .iter()
+            .copied()
+            .map(|family| {
+                StateMigrationRecordCount::new(
+                    family,
+                    family.disposition(),
+                    0,
+                    Some(
+                        StateMigrationDigest::new(seed.to_string().repeat(64))
+                            .expect("valid family digest"),
+                    ),
+                )
+                .expect("valid family record")
+            })
+            .collect();
     StateMigrationInventory::new(records, Vec::new(), true).expect("compatible inventory")
 }
 
@@ -177,7 +179,10 @@ fn every_family_appears_once_in_deterministic_dependency_order() {
     let unique = actual.iter().copied().collect::<BTreeSet<_>>();
 
     assert_eq!(actual, expected);
-    assert_eq!(unique.len(), StateMigrationRecordFamily::all().len());
+    assert_eq!(
+        unique.len(),
+        StateMigrationRecordFamily::for_inventory_version(StateMigrationInventoryVersion::V1).len()
+    );
     for (sequence, step) in (1_u16..).zip(plan.steps()) {
         assert_eq!(step.sequence(), sequence);
         assert_eq!(step.disposition(), step.family().disposition());

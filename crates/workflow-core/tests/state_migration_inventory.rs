@@ -127,7 +127,7 @@ fn absent_source_is_inspected_without_creating_files() {
     assert!(inventory.source_fingerprint().is_some());
     assert_eq!(
         inventory.record_counts().len(),
-        StateMigrationRecordFamily::all().len()
+        StateMigrationRecordFamily::for_inventory_version(inventory.version()).len()
     );
     assert!(!fixture.root.exists(), "inspection must remain read-only");
 }
@@ -172,7 +172,7 @@ fn known_state_has_complete_classification_and_path_independent_fingerprint() {
             .count(),
         1
     );
-    for family in StateMigrationRecordFamily::all() {
+    for family in StateMigrationRecordFamily::for_inventory_version(first_inventory.version()) {
         assert_eq!(
             first_inventory
                 .record_count(*family)
