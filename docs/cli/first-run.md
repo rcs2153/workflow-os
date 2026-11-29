@@ -261,7 +261,11 @@ The selected recommendation must already exist in the first-run recommendation
 set. The guidance does not write draft files, promote workflows, run workflows,
 approve gates, execute local checks, call providers, or infer shell commands
 from repository metadata. File output remains a separate explicit authoring
-step under the `workflow-os author workflow --output ...` boundary.
+step under the `workflow-os author workflow --output ...` boundary. The
+recommendation detail and dry-run views print the exact suggested preview
+and explicit write commands. Follow the [first-use authoring workflow](author-workflow.md#first-use-workflow)
+for preflight, steward review, promotion preview, catalog inspection, and
+optional archival.
 
 Recommendation detail output is implemented as:
 
@@ -280,7 +284,9 @@ For a dedicated authoring preview, use:
 workflow-os author workflow --from-recommendation first_run.repo_implementation --dry-run
 ```
 
-The authoring dry-run output is still inactive and non-mutating. It makes the same required decisions and validation expectations easier to review before any future file-writing or promotion flow exists.
+The authoring dry-run output is inactive and non-mutating. It shows required
+decisions and an exact candidate file path for review before the separate,
+explicit file-writing and promotion commands.
 
 The optional approval/audit demo command is deliberately separate from the recommended next action. `workflow-os first-run` is the real bounded posture analysis. `workflow-os --mock-all-local-skills run local/first-run-governance` is an optional local demo of approval checkpoints, durable event history, and inspectable runtime state using mock local skill behavior.
 

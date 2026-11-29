@@ -5060,6 +5060,7 @@ fn author_workflow_catalog_status_command(
             &context.index,
             context.catalog_store,
             context.strict_catalog_coverage,
+            catalog_root,
         );
     }
 
@@ -9410,6 +9411,34 @@ fn print_authoring_command_guidance(recommendations: &[WorkflowDiscoveryRecommen
         );
     }
     println!("  - posture: review_only_non_mutating");
+    println!("  - help: workflow-os help operator");
+}
+
+fn print_suggested_inactive_draft_commands(recommendation: &WorkflowDiscoveryRecommendation) {
+    let Some(stem) = recommendation.id.strip_prefix("first_run.") else {
+        return;
+    };
+    let output = format!("workflows/drafts/{}.workflow.yml", stem.replace('_', "-"));
+    if validate_author_workflow_output_path(Path::new(&output)).is_err() {
+        return;
+    }
+    println!(
+        "preview_draft_command: workflow-os author workflow --from-recommendation {} --output {output} --dry-run",
+        recommendation.id
+    );
+    print_inactive_draft_write_command(recommendation, Path::new(&output));
+    println!("draft_write_boundary: explicit_inactive_file_only_no_overwrite");
+}
+
+fn print_inactive_draft_write_command(
+    recommendation: &WorkflowDiscoveryRecommendation,
+    output: &Path,
+) {
+    println!(
+        "explicit_draft_write_command: workflow-os author workflow --from-recommendation {} --output {}",
+        recommendation.id,
+        output.display()
+    );
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -9683,6 +9712,7 @@ fn print_first_run_recommendation_detail(
         joined_codes(&draft_proposal.non_goals)
     );
     println!("privacy_boundary: {}", draft_proposal.privacy_boundary);
+    print_suggested_inactive_draft_commands(recommendation);
 }
 
 fn print_author_workflow_dry_run(
@@ -9742,6 +9772,7 @@ fn print_author_workflow_dry_run(
     );
     println!("privacy_boundary: {}", draft_proposal.privacy_boundary);
     println!("next_action: review_this_preview_fill_required_authoring_decisions_then_validate_before_promotion");
+    print_suggested_inactive_draft_commands(recommendation);
 }
 
 fn author_workflow_dry_run_json(
@@ -9986,6 +10017,7 @@ fn print_author_workflow_file_output_preview(
     );
     println!("privacy_boundary: bounded_codes_only_no_raw_payloads");
     println!("next_action: rerun_without_dry_run_to_write_inactive_draft_file_for_review");
+    print_inactive_draft_write_command(recommendation, output);
 }
 
 fn print_author_workflow_file_output_result(
@@ -10008,6 +10040,10 @@ fn print_author_workflow_file_output_result(
     println!("runtime_state_created: false");
     println!(
         "next_action: review_complete_required_fields_validate_then_plan_promotion_separately"
+    );
+    println!(
+        "preflight_command: workflow-os author workflow preflight --draft {}",
+        output.display()
     );
 }
 
@@ -10034,8 +10070,17 @@ fn print_author_workflow_preflight_result(
     println!("privacy_boundary: bounded_codes_only_no_raw_payloads");
     if blockers.is_empty() {
         println!("next_action: steward_review_required_before_any_future_active_promotion");
+        println!(
+            "steward_review_command: workflow-os author workflow steward-review --draft {} --decision \"$DECISION\" --reviewer \"$REVIEWER\" --reason \"$REASON\"",
+            draft.display()
+        );
+        println!("review_inputs: set DECISION, REVIEWER, and REASON according to your review; this command does not persist or promote");
     } else {
         println!("next_action: resolve_preflight_blockers_then_rerun_preflight");
+        println!(
+            "preflight_command: workflow-os author workflow preflight --draft {}",
+            draft.display()
+        );
     }
 }
 
@@ -10144,6 +10189,7 @@ fn print_author_workflow_catalog_status(
     index: &WorkflowCatalogIndex,
     catalog_store: &str,
     strict_catalog_coverage: bool,
+    catalog_root: Option<&Path>,
 ) {
     let blocker_count = index.conflict_count_by_severity(WorkflowCatalogConflictSeverity::Blocker);
     let warning_count = index.conflict_count_by_severity(WorkflowCatalogConflictSeverity::Warning);
@@ -10189,6 +10235,17 @@ fn print_author_workflow_catalog_status(
     println!(
         "next_action: {}",
         workflow_catalog_status_next_action(blocker_count)
+    );
+    let root = catalog_root.map_or_else(String::new, |root| {
+        format!(" --catalog-root {}", root.display())
+    });
+    let strict = if strict_catalog_coverage {
+        " --strict-catalog-coverage"
+    } else {
+        ""
+    };
+    println!(
+        "repair_preview_command: workflow-os author workflow catalog-repair --dry-run{root}{strict}"
     );
 }
 
@@ -10612,6 +10669,9 @@ fn print_author_workflow_archive_draft_result(
         "next_action: {}",
         author_workflow_archive_draft_next_action(status, archived)
     );
+    if archived {
+        println!("validate_command: workflow-os validate");
+    }
 }
 
 fn author_workflow_archive_draft_json(
@@ -10750,6 +10810,22 @@ fn print_author_workflow_steward_review_result(
     print_author_workflow_steward_review_boundary(persisted);
     println!("privacy_boundary: bounded_codes_only_no_raw_payloads");
     println!("next_action: {}", card.next_action());
+    if let Some(persisted) = persisted {
+        if review.authorization() == WorkflowDraftStewardReviewAuthorization::AuthorizedForPromotion
+        {
+            println!(
+                "promotion_preview_command: workflow-os author workflow promote --draft {} --reviewer \"$REVIEWER\" --reason \"$REASON\" --persist-catalog-record --catalog-root {} --stewardship-decision-id {} --dry-run",
+                card.draft_path(),
+                persisted.catalog_root.display(),
+                persisted.decision_id,
+            );
+        }
+    } else {
+        println!(
+            "explicit_stewardship_record_command: workflow-os author workflow steward-review --draft {} --decision \"$DECISION\" --reviewer \"$REVIEWER\" --reason \"$REASON\" --persist-stewardship",
+            card.draft_path()
+        );
+    }
 }
 
 fn print_author_workflow_steward_review_non_mutation() {
@@ -10914,6 +10990,22 @@ fn print_author_workflow_active_promotion_result(
             "rerun_without_dry_run_to_write_active_workflow_file"
         }
     );
+    if file_written {
+        println!("validate_command: workflow-os validate");
+        let catalog = persisted_catalog.map_or_else(String::new, |persisted| {
+            format!(" --catalog-root {}", persisted.catalog_root.display())
+        });
+        let archive_record = persisted_catalog
+            .and_then(|persisted| persisted.stewardship_decision_id.as_ref())
+            .map_or_else(String::new, |decision| {
+                format!(" --persist-archive-record{catalog} --stewardship-decision-id {decision}")
+            });
+        println!("catalog_status_command: workflow-os author workflow catalog-status{catalog}");
+        println!(
+            "archive_preview_command: workflow-os author workflow archive-draft --draft {} --reviewer \"$REVIEWER\" --reason \"$REASON\"{archive_record} --dry-run",
+            card.draft_path()
+        );
+    }
 }
 
 fn print_author_workflow_active_promotion_boundary(
@@ -13976,6 +14068,8 @@ fn print_operator_help() {
     println!(
         "      preview inactive workflow authoring obligations; writes no files and registers nothing"
     );
+    println!("  author workflow --from-recommendation <id> --output workflows/drafts/<name>.workflow.yml [--dry-run]");
+    println!("      explicitly write one inactive draft for review, or preview that path with --dry-run; never overwrites");
     println!("  author workflow draft-status --draft workflows/drafts/<name>.workflow.yml");
     println!(
         "      inspect inactive draft active/supersession status; writes no files, promotes nothing, and registers nothing"
