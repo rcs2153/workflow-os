@@ -41,6 +41,11 @@ use crate::{
     WorkflowOsError, WorkflowOsErrorKind, WorkflowRun, WorkflowRunEvent, WorkflowRunId,
     WorkflowRunSnapshot,
 };
+use crate::{
+    GovernanceDecisionAuthorityReceiptId, GovernanceDecisionAuthorityReceiptRecordStore,
+    LocalGovernanceDecisionAuthorityReceiptRecordStore, LocalStateBackend,
+    PersistedGovernanceDecisionAuthorityReceiptRecord, StateMigrationRecordFamily,
+};
 
 const ADAPTER_SCHEMA_VERSION: u32 = 10;
 const LIVE_AUTHORITY_PREVIOUS_SCHEMA_VERSION: u32 = 11;
@@ -381,6 +386,12 @@ pub struct StateMigrationVerificationReceipt {
 }
 
 impl StateMigrationVerificationReceipt {
+    fn authority_receipt_count(&self) -> Option<&StateMigrationRecordCount> {
+        self.record_counts.iter().find(|entry| {
+            entry.family() == StateMigrationRecordFamily::GovernanceDecisionAuthorityReceipts
+        })
+    }
+
     /// Returns the exact migration-attempt fingerprint.
     #[must_use]
     pub const fn attempt_fingerprint(&self) -> &StateMigrationDigest {
@@ -1193,6 +1204,43 @@ impl SqliteStateBackend {
         database_path: impl Into<PathBuf>,
         receipt: &StateMigrationVerificationReceipt,
     ) -> Result<Self, WorkflowOsError> {
+        Self::activate_verified_migration_inner(database_path, receipt, None)
+    }
+
+    /// Activates a verified migration with its original filesystem companion.
+    /// Receipt-free migrations do not read or require the source.
+    ///
+    /// # Errors
+    ///
+    /// Fails closed when receipt-bearing source evidence or inactive destination
+    /// state no longer matches the persisted staging verification.
+    pub fn activate_verified_migration_with_source(
+        database_path: impl Into<PathBuf>,
+        receipt: &StateMigrationVerificationReceipt,
+        source: &LocalStateBackend,
+    ) -> Result<Self, WorkflowOsError> {
+        Self::activate_verified_migration_inner(database_path, receipt, Some(source))
+    }
+
+    fn activate_verified_migration_inner(
+        database_path: impl Into<PathBuf>,
+        receipt: &StateMigrationVerificationReceipt,
+        source: Option<&LocalStateBackend>,
+    ) -> Result<Self, WorkflowOsError> {
+        let _source_guard = if receipt.authority_receipt_count().is_some() {
+            let source = source.ok_or_else(companion_required)?;
+            let guard = source.try_acquire_exclusive_migration_guard()?;
+            let inventory = guard.inspect_migration_inventory()?;
+            if !inventory.is_migration_compatible()
+                || inventory.source_fingerprint() != Some(&receipt.source_fingerprint)
+                || inventory.record_counts() != receipt.record_counts()
+            {
+                return Err(companion_changed());
+            }
+            Some(guard)
+        } else {
+            None
+        };
         let backend = Self {
             database_path: database_path.into(),
             busy_timeout: DEFAULT_BUSY_TIMEOUT,
@@ -1261,6 +1309,46 @@ impl SqliteStateBackend {
             )
         })?;
         Self::open(backend.database_path)
+    }
+
+    /// Reads retained authority evidence bound to a verified migration and
+    /// the corresponding event in the ready database. This never grants authority.
+    ///
+    /// # Errors
+    ///
+    /// Fails closed if no verified companion exists, its family digest or
+    /// count changes, or the referenced approval event no longer matches.
+    pub fn read_retained_governance_decision_authority_receipt(
+        &self,
+        source: &LocalStateBackend,
+        id: &GovernanceDecisionAuthorityReceiptId,
+    ) -> Result<Option<PersistedGovernanceDecisionAuthorityReceiptRecord>, WorkflowOsError> {
+        let connection = self.existing_read_only_connection()?;
+        if read_migration_state(&connection)? != MIGRATION_STATE_READY {
+            return Err(companion_required());
+        }
+        let receipt = Self::read_receipt_payload(&connection)?;
+        let expected = receipt
+            .authority_receipt_count()
+            .ok_or_else(companion_required)?;
+        let guard = source.try_acquire_exclusive_migration_guard()?;
+        let inventory = guard.inspect_migration_inventory()?;
+        if !inventory.is_migration_compatible() || !inventory.record_counts().contains(expected) {
+            return Err(companion_changed());
+        }
+        let store =
+            LocalGovernanceDecisionAuthorityReceiptRecordStore::for_local_state(source.root());
+        let record = store.read_governance_decision_authority_receipt(id)?;
+        if let Some(record) = &record {
+            if !self
+                .read_events(record.run_id())?
+                .iter()
+                .any(|event| record.matches_approval_event(event))
+            {
+                return Err(companion_changed());
+            }
+        }
+        Ok(record)
     }
 
     /// Opens or creates an opt-in local `SQLite` state database.
@@ -4715,6 +4803,20 @@ fn verification_failed() -> WorkflowOsError {
     migration_runtime_error(
         "verification.failed",
         "state migration destination verification failed",
+    )
+}
+
+fn companion_required() -> WorkflowOsError {
+    migration_runtime_error(
+        "companion.required",
+        "migration requires the retained governance decision authority receipt companion",
+    )
+}
+
+fn companion_changed() -> WorkflowOsError {
+    migration_runtime_error(
+        "companion.changed",
+        "retained governance decision authority receipt evidence failed verification",
     )
 }
 

@@ -472,6 +472,25 @@ impl UnverifiedGovernanceDecisionAuthorityReceipt {
         &self.record.receipt_commitment
     }
 
+    pub(crate) fn matches_approval_event(&self, event: &crate::WorkflowRunEvent) -> bool {
+        let crate::WorkflowRunEventKind::ApprovalGranted(decision) = &event.kind else {
+            return false;
+        };
+        let Some(marker) = &decision.proof_marker else {
+            return false;
+        };
+        event.event_id == self.record.approval_decision_event_id
+            && event.run_id == self.record.run_id
+            && event.workflow_id == self.record.workflow_id
+            && event.timestamp == self.record.issued_at
+            && decision.approval_id == self.record.approval_reference_id.as_str()
+            && crate::executor::governance_decision_receipt_commitment(
+                "workflow-os/governance-decision-authority-receipt/approval-proof-marker/v1",
+                marker,
+            )
+            .is_ok_and(|hash| hash == self.record.approval_proof_marker_commitment)
+    }
+
     /// Returns the claimed explicitly non-authorizing effect.
     #[must_use]
     pub const fn effect(&self) -> GovernanceDecisionAuthorityReceiptEffect {

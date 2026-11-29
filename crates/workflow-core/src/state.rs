@@ -937,7 +937,12 @@ impl LocalStateBackend {
         })
     }
 
-    fn with_shared_writer_guard<T>(
+    /// Keeps a cooperating logical write out of an exclusive migration window.
+    ///
+    /// # Errors
+    ///
+    /// Returns a guard acquisition or operation error.
+    pub fn with_shared_writer_guard<T>(
         &self,
         operation: impl FnOnce() -> Result<T, WorkflowOsError>,
     ) -> Result<T, WorkflowOsError> {

@@ -77,6 +77,8 @@ migration_identifier!(
 pub enum StateMigrationPlanVersion {
     /// Initial filesystem-to-SQLite staging plan.
     V1,
+    /// Staging plan that binds the authority receipt companion.
+    V2,
 }
 
 /// Version of the read-only state-migration inventory contract.
@@ -85,6 +87,8 @@ pub enum StateMigrationPlanVersion {
 pub enum StateMigrationInventoryVersion {
     /// Initial filesystem inventory and compatibility contract.
     V1,
+    /// Inventory that includes the authority receipt companion.
+    V2,
 }
 
 /// Version of the cooperating local-filesystem writer protocol.
@@ -452,10 +456,12 @@ pub enum StateMigrationRecordFamily {
     SideEffectIdIndexes,
     /// Companion immutable run-bundle files retained outside `SQLite` schema v1.
     ImmutableRunBundles,
+    /// Point-in-time approval evidence retained as a verified companion.
+    GovernanceDecisionAuthorityReceipts,
 }
 
 impl StateMigrationRecordFamily {
-    const ALL: [Self; 16] = [
+    const ALL: [Self; 17] = [
         Self::WorkflowEvents,
         Self::EventIdIndexes,
         Self::RunSnapshots,
@@ -472,12 +478,22 @@ impl StateMigrationRecordFamily {
         Self::SideEffectRecords,
         Self::SideEffectIdIndexes,
         Self::ImmutableRunBundles,
+        Self::GovernanceDecisionAuthorityReceipts,
     ];
 
     /// Returns every inventory family in stable order.
     #[must_use]
     pub const fn all() -> &'static [Self] {
         &Self::ALL
+    }
+
+    /// Returns the families represented by the specified inventory version.
+    #[must_use]
+    pub fn for_inventory_version(version: StateMigrationInventoryVersion) -> &'static [Self] {
+        match version {
+            StateMigrationInventoryVersion::V1 => &Self::ALL[..Self::ALL.len() - 1],
+            StateMigrationInventoryVersion::V2 => Self::all(),
+        }
     }
 
     /// Returns the required migration disposition for this family.
@@ -499,7 +515,9 @@ impl StateMigrationRecordFamily {
             | Self::ApprovalPresentationIdIndexes
             | Self::SideEffectIdIndexes => StateMigrationDisposition::ProjectionRebuild,
             Self::LocalLocks => StateMigrationDisposition::EphemeralExclude,
-            Self::ImmutableRunBundles => StateMigrationDisposition::CompanionPreserve,
+            Self::ImmutableRunBundles | Self::GovernanceDecisionAuthorityReceipts => {
+                StateMigrationDisposition::CompanionPreserve
+            }
         }
     }
 
@@ -521,6 +539,7 @@ impl StateMigrationRecordFamily {
             Self::SideEffectRecords => "side_effect_records",
             Self::SideEffectIdIndexes => "side_effect_id_indexes",
             Self::ImmutableRunBundles => "immutable_run_bundles",
+            Self::GovernanceDecisionAuthorityReceipts => "governance_decision_authority_receipts",
         }
     }
 }
@@ -796,7 +815,14 @@ impl StateMigrationInventory {
             .iter()
             .map(StateMigrationRecordCount::family)
             .collect::<BTreeSet<_>>();
-        let expected = StateMigrationRecordFamily::all()
+        let receipt_family = StateMigrationRecordFamily::GovernanceDecisionAuthorityReceipts;
+        let with_receipts = families.contains(&receipt_family);
+        let version = if with_receipts {
+            StateMigrationInventoryVersion::V2
+        } else {
+            StateMigrationInventoryVersion::V1
+        };
+        let expected = StateMigrationRecordFamily::for_inventory_version(version)
             .iter()
             .copied()
             .collect::<BTreeSet<_>>();
@@ -818,11 +844,11 @@ impl StateMigrationInventory {
             .iter()
             .all(|finding| finding.severity() != StateMigrationFindingSeverity::Blocker);
         let source_fingerprint =
-            derive_source_fingerprint(&record_counts, &findings, quiescence_required);
+            derive_source_fingerprint(version, &record_counts, &findings, quiescence_required);
         let migration_compatible = healthy && source_fingerprint.is_some();
 
         Ok(Self {
-            version: StateMigrationInventoryVersion::V1,
+            version,
             source_backend: DurableStateBackendKind::LocalFilesystemPreview,
             record_counts,
             findings,
@@ -956,10 +982,16 @@ impl StateMigrationSource {
     /// or has no complete source fingerprint.
     pub fn from_inventory(inventory: &StateMigrationInventory) -> Result<Self, WorkflowOsError> {
         if !inventory.is_migration_compatible() {
-            return Err(migration_error(
-                "source.incompatible",
-                "state migration source inventory is not compatible",
-            ));
+            let finding = inventory
+                .findings()
+                .iter()
+                .find(|finding| finding.severity() == StateMigrationFindingSeverity::Blocker)
+                .and_then(|finding| serde_json::to_string(finding).ok());
+            let message = finding.map_or_else(
+                || "state migration source inventory is not compatible".to_owned(),
+                |finding| format!("state migration source inventory is not compatible: {finding}"),
+            );
+            return Err(migration_error("source.incompatible", &message));
         }
         let source_fingerprint = inventory.source_fingerprint().cloned().ok_or_else(|| {
             migration_error(
@@ -1348,13 +1380,17 @@ impl StateMigrationPlan {
         source: StateMigrationSource,
         destination: StateMigrationDestination,
     ) -> Self {
-        let steps = canonical_plan_steps();
+        let version = match source.inventory_version() {
+            StateMigrationInventoryVersion::V1 => StateMigrationPlanVersion::V1,
+            StateMigrationInventoryVersion::V2 => StateMigrationPlanVersion::V2,
+        };
+        let steps = canonical_plan_steps(version);
         let verification_requirements = StateMigrationVerificationRequirement::all().to_vec();
         let plan_fingerprint =
-            derive_plan_fingerprint(&migration_id, &source, &destination, &steps);
+            derive_plan_fingerprint(version, &migration_id, &source, &destination, &steps);
         Self {
             migration_id,
-            version: StateMigrationPlanVersion::V1,
+            version,
             source,
             destination,
             plan_fingerprint,
@@ -1710,22 +1746,28 @@ const PLAN_FAMILY_ORDER: [StateMigrationRecordFamily; 16] = [
     StateMigrationRecordFamily::ImmutableRunBundles,
 ];
 
-fn canonical_plan_steps() -> Vec<StateMigrationPlanStep> {
+fn canonical_plan_steps(version: StateMigrationPlanVersion) -> Vec<StateMigrationPlanStep> {
     PLAN_FAMILY_ORDER
         .iter()
+        .copied()
+        .chain(
+            (version == StateMigrationPlanVersion::V2)
+                .then_some(StateMigrationRecordFamily::GovernanceDecisionAuthorityReceipts),
+        )
         .zip(1_u16..)
-        .map(|(family, sequence)| StateMigrationPlanStep::new(sequence, *family))
+        .map(|(family, sequence)| StateMigrationPlanStep::new(sequence, family))
         .collect()
 }
 
 fn derive_plan_fingerprint(
+    version: StateMigrationPlanVersion,
     migration_id: &StateMigrationId,
     source: &StateMigrationSource,
     destination: &StateMigrationDestination,
     steps: &[StateMigrationPlanStep],
 ) -> StateMigrationDigest {
     let mut hasher = Sha256::new();
-    hash_field(&mut hasher, "plan_version", "v1");
+    hash_field(&mut hasher, "plan_version", plan_version_label(version));
     hash_field(&mut hasher, "migration_id", migration_id.as_str());
     hash_field(
         &mut hasher,
@@ -1758,6 +1800,13 @@ fn derive_plan_fingerprint(
     StateMigrationDigest::from_hasher(hasher)
 }
 
+const fn plan_version_label(version: StateMigrationPlanVersion) -> &'static str {
+    match version {
+        StateMigrationPlanVersion::V1 => "v1",
+        StateMigrationPlanVersion::V2 => "v2",
+    }
+}
+
 fn derive_attempt_fingerprint(attempt: &StateMigrationAttempt) -> StateMigrationDigest {
     let mut hasher = Sha256::new();
     hash_field(&mut hasher, "attempt_version", "v1");
@@ -1765,9 +1814,7 @@ fn derive_attempt_fingerprint(attempt: &StateMigrationAttempt) -> StateMigration
     hash_field(
         &mut hasher,
         "plan_version",
-        match attempt.plan_version {
-            StateMigrationPlanVersion::V1 => "v1",
-        },
+        plan_version_label(attempt.plan_version),
     );
     hash_field(
         &mut hasher,
@@ -1822,6 +1869,7 @@ fn derive_attempt_fingerprint(attempt: &StateMigrationAttempt) -> StateMigration
 }
 
 fn derive_source_fingerprint(
+    version: StateMigrationInventoryVersion,
     records: &[StateMigrationRecordCount],
     findings: &[StateMigrationCompatibilityFinding],
     quiescence_required: bool,
@@ -1835,7 +1883,14 @@ fn derive_source_fingerprint(
     }
 
     let mut hasher = Sha256::new();
-    hash_field(&mut hasher, "version", "v1");
+    hash_field(
+        &mut hasher,
+        "version",
+        match version {
+            StateMigrationInventoryVersion::V1 => "v1",
+            StateMigrationInventoryVersion::V2 => "v2",
+        },
+    );
     hash_field(
         &mut hasher,
         "quiescence_required",

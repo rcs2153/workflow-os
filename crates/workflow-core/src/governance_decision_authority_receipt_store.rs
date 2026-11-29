@@ -26,6 +26,10 @@ pub struct PersistedGovernanceDecisionAuthorityReceiptRecord {
 }
 
 impl PersistedGovernanceDecisionAuthorityReceiptRecord {
+    pub(crate) fn matches_approval_event(&self, event: &crate::WorkflowRunEvent) -> bool {
+        self.claim.matches_approval_event(event)
+    }
+
     /// Validates deterministic receipt identity and commitment consistency.
     ///
     /// # Errors
@@ -168,7 +172,8 @@ pub trait GovernanceDecisionAuthorityReceiptRecordStore {
     ) -> Result<Option<PersistedGovernanceDecisionAuthorityReceiptRecord>, WorkflowOsError>;
 }
 
-const RECEIPT_RECORDS_DIR: &str = "records";
+pub(crate) const RECEIPT_RECORDS_DIR: &str = "records";
+pub(crate) const RECEIPT_STATE_DIR: &str = "governance-decision-authority-receipts";
 static TEMP_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 /// Local create-only persistence for governance decision authority receipts.
@@ -179,13 +184,28 @@ static TEMP_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 #[derive(Clone, Eq, PartialEq)]
 pub struct LocalGovernanceDecisionAuthorityReceiptRecordStore {
     root: PathBuf,
+    local_state: Option<crate::LocalStateBackend>,
 }
 
 impl LocalGovernanceDecisionAuthorityReceiptRecordStore {
     /// Creates a local receipt-record store rooted at the supplied directory.
     #[must_use]
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        Self {
+            root: root.into(),
+            local_state: None,
+        }
+    }
+
+    /// Uses the canonical receipt directory and cooperates with filesystem
+    /// migration's exclusive writer guard.
+    #[must_use]
+    pub fn for_local_state(state_root: impl Into<PathBuf>) -> Self {
+        let state_root = state_root.into();
+        Self {
+            root: state_root.join(RECEIPT_STATE_DIR),
+            local_state: Some(crate::LocalStateBackend::for_inspection(state_root)),
+        }
     }
 
     /// Returns the configured store root.
@@ -218,12 +238,8 @@ impl LocalGovernanceDecisionAuthorityReceiptRecordStore {
         }
         Ok(GovernanceDecisionAuthorityReceiptWriteOutcome::AlreadyExists)
     }
-}
 
-impl GovernanceDecisionAuthorityReceiptRecordStore
-    for LocalGovernanceDecisionAuthorityReceiptRecordStore
-{
-    fn write_governance_decision_authority_receipt(
+    fn persist(
         &self,
         receipt: &GovernanceDecisionAuthorityReceipt,
     ) -> Result<GovernanceDecisionAuthorityReceiptWriteOutcome, WorkflowOsError> {
@@ -243,6 +259,20 @@ impl GovernanceDecisionAuthorityReceiptRecordStore
                 Self::reconcile_existing(&path, receipt, &bytes)
             }
             Err(error) => Err(error),
+        }
+    }
+}
+
+impl GovernanceDecisionAuthorityReceiptRecordStore
+    for LocalGovernanceDecisionAuthorityReceiptRecordStore
+{
+    fn write_governance_decision_authority_receipt(
+        &self,
+        receipt: &GovernanceDecisionAuthorityReceipt,
+    ) -> Result<GovernanceDecisionAuthorityReceiptWriteOutcome, WorkflowOsError> {
+        match &self.local_state {
+            Some(state) => state.with_shared_writer_guard(|| self.persist(receipt)),
+            None => self.persist(receipt),
         }
     }
 
@@ -381,7 +411,7 @@ fn unique_temp_path(path: &Path) -> PathBuf {
     temp_path
 }
 
-fn encoded_id_file_name(value: &str) -> String {
+pub(crate) fn encoded_id_file_name(value: &str) -> String {
     let mut encoded = String::with_capacity(value.len() * 2 + 5);
     for byte in value.as_bytes() {
         use std::fmt::Write as _;

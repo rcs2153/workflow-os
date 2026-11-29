@@ -7903,6 +7903,200 @@ fn doctor_state_does_not_create_missing_state_root() {
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
+fn scaffolded_approval_authority_receipt_survives_sqlite_migration() {
+    let project = TestProject::new("scaffolded-receipt-migration");
+    let initialized = workflow_os(&project, &["init-repo-governance", "--agent", "codex"]);
+    assert!(initialized.status.success(), "{}", stderr(&initialized));
+    let first_run = workflow_os(&project, &["first-run", "--write-report-artifact"]);
+    assert!(first_run.status.success(), "{}", stderr(&first_run));
+
+    let waiting = workflow_os(
+        &project,
+        &[
+            "--mock-all-local-skills",
+            "run",
+            "local/first-run-governance",
+        ],
+    );
+    assert!(waiting.status.success(), "{}", stderr(&waiting));
+    let run = run_id(&waiting);
+    let aggregate = approval_id(&waiting);
+    let approve = |id: &str| {
+        workflow_os(
+            &project,
+            &[
+                "--mock-all-local-skills",
+                "approve",
+                &run,
+                id,
+                "--actor",
+                "user/migration-review",
+                "--reason",
+                "Verify migration of generated approval evidence",
+            ],
+        )
+    };
+    let waiting_for_step = approve(&aggregate);
+    assert!(
+        waiting_for_step.status.success(),
+        "{}",
+        stderr(&waiting_for_step)
+    );
+    let step = approval_id(&waiting_for_step);
+    assert_ne!(step, aggregate);
+    let completed = approve(&step);
+    assert!(completed.status.success(), "{}", stderr(&completed));
+    assert!(stdout(&completed).contains("artifact: persisted"));
+    let run_id = WorkflowRunId::new(&run).expect("governed run ID");
+    let report_id = WorkReportId::new(format!("report/{run}")).expect("governed report ID");
+    let source = LocalStateBackend::for_inspection(project.state_root());
+    let events = source.read_events(&run_id).expect("source events");
+    let artifact = source
+        .read_work_report_artifact(&run_id, &report_id)
+        .expect("source report reads")
+        .expect("source report exists");
+
+    let database = project.path().join("migrated.sqlite3");
+    let receipt = project.path().join("migration-receipt.json");
+    let stage = |receipt: &Path| {
+        workflow_os(
+            &project,
+            &[
+                "state",
+                "migrate-sqlite",
+                "--destination",
+                database.to_str().expect("database path"),
+                "--receipt-output",
+                receipt.to_str().expect("receipt path"),
+                "--migration-id",
+                "migration/scaffolded",
+                "--destination-id",
+                "sqlite/scaffolded",
+                "--verified-by",
+                "user/migration-review",
+                "--incompatible-older-writers-stopped",
+            ],
+        )
+    };
+    let record_file = first_json_file_under(
+        &project
+            .state_root()
+            .join("governance-decision-authority-receipts"),
+    )
+    .expect("receipt produced by approval");
+    let record_bytes = fs::read(&record_file).expect("read authoritatively generated receipt");
+    let address = record_file.with_file_name("zzz-private-wrong-address.json");
+    fs::rename(&record_file, &address).expect("move only the test receipt");
+    let wrong_address = stage(&receipt);
+    assert!(!wrong_address.status.success());
+    let diagnostic = stderr(&wrong_address);
+    assert!(diagnostic.contains("governance_decision_authority_receipts"));
+    assert!(diagnostic.contains("malformed_storage_address"));
+    assert!(!diagnostic.contains("zzz-private-wrong-address"));
+    assert!(!diagnostic.contains(project.path().to_str().expect("test path")));
+    fs::rename(&address, &record_file).expect("restore the test receipt");
+    fs::copy(&record_file, &address).expect("duplicate the test receipt");
+    let duplicate = stage(&receipt);
+    assert!(!duplicate.status.success());
+    assert!(stderr(&duplicate).contains("duplicate_identity"));
+    fs::remove_file(&address).expect("remove test duplicate");
+    assert!(!database.exists());
+
+    source
+        .with_shared_writer_guard(|| {
+            let contended = stage(&receipt);
+            assert!(!contended.status.success());
+            assert!(stderr(&contended).contains("state.migration.source.quiescence_contended"));
+            Ok(())
+        })
+        .expect("source writer guard");
+    let staged = stage(&receipt);
+    assert!(staged.status.success(), "{}", stderr(&staged));
+    assert!(stdout(&staged).contains("migration_status: verified_inactive"));
+    let verification: serde_json::Value =
+        serde_json::from_slice(&fs::read(&receipt).expect("read migration receipt"))
+            .expect("parse migration receipt");
+    let receipt_family = verification["record_counts"]
+        .as_array()
+        .expect("migration family counts")
+        .iter()
+        .find(|entry| entry["family"] == "governance_decision_authority_receipts")
+        .expect("verification binds the authority receipt family");
+    assert_eq!(receipt_family["count"], 1);
+    assert!(receipt_family["digest"].is_string());
+
+    let verification_bytes = fs::read(&receipt).expect("original receipt");
+    fs::remove_file(&receipt).expect("simulate lost receipt output");
+    let resumed = stage(&receipt);
+    assert!(resumed.status.success(), "{}", stderr(&resumed));
+    assert_eq!(
+        fs::read(&receipt).expect("recovered verification receipt"),
+        verification_bytes,
+    );
+    let verification_receipt =
+        serde_json::from_value(verification).expect("migration receipt models");
+    assert_eq!(
+        SqliteStateBackend::activate_verified_migration(&database, &verification_receipt)
+            .expect_err("receipt-bearing migration requires its companion")
+            .code(),
+        "state.migration.companion.required"
+    );
+
+    let activate = || {
+        workflow_os(
+            &project,
+            &[
+                "state",
+                "activate-sqlite",
+                "--destination",
+                database.to_str().expect("database path"),
+                "--receipt",
+                receipt.to_str().expect("receipt path"),
+            ],
+        )
+    };
+    let mut different_bytes = record_bytes.clone();
+    different_bytes.push(b'\n');
+    fs::write(&record_file, &different_bytes).expect("change the test companion after staging");
+    let rejected = activate();
+    assert!(!rejected.status.success());
+    assert!(stderr(&rejected).contains("state.migration.companion.changed"));
+    assert!(SqliteStateBackend::open(&database).is_err());
+    fs::write(&record_file, &record_bytes).expect("restore exact companion bytes");
+
+    let activated = activate();
+    assert!(activated.status.success(), "{}", stderr(&activated));
+    let backend = SqliteStateBackend::open(&database).expect("activated SQLite database");
+    assert!(backend.health_check().expect("destination health").healthy);
+    assert_eq!(
+        backend.read_events(&run_id).expect("migrated events"),
+        events
+    );
+    assert_eq!(
+        backend
+            .read_work_report_artifact(&run_id, &report_id)
+            .expect("migrated report reads"),
+        Some(artifact),
+    );
+    let expected: workflow_core::PersistedGovernanceDecisionAuthorityReceiptRecord =
+        serde_json::from_slice(&record_bytes).expect("original receipt record");
+    let recovered = backend
+        .read_retained_governance_decision_authority_receipt(&source, expected.receipt_id())
+        .expect("verified recovery")
+        .expect("receipt retained");
+    assert_eq!(recovered, expected);
+    fs::write(&record_file, &different_bytes).expect("change test companion after activation");
+    assert_eq!(
+        backend
+            .read_retained_governance_decision_authority_receipt(&source, expected.receipt_id())
+            .expect_err("drift must block recovery")
+            .code(),
+        "state.migration.companion.changed",
+    );
+}
+
+#[test]
 fn state_migration_cli_stages_inactive_then_explicitly_activates() {
     let project = TestProject::new("state-migration");
     project.write_valid_project(false, false);
