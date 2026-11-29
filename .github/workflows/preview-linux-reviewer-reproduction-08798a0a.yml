@@ -1,0 +1,34 @@
+{
+  "name": "Separate reviewer exact Linux reproduction (non-release)",
+  "on": {"push": {"branches": ["codex/preview-linux-reviewer-reproduction-08798a0a"]}},
+  "permissions": {"actions": "read", "contents": "read"},
+  "concurrency": {"group": "preview-linux-reviewer-reproduction-08798a0a", "cancel-in-progress": false},
+  "jobs": {
+    "reproduce": {
+      "if": "github.repository == 'rcs2153/workflow-os' && github.ref == 'refs/heads/codex/preview-linux-reviewer-reproduction-08798a0a' && github.run_attempt == '1' && github.run_number == '1'",
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 12,
+      "steps": [
+        {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"persist-credentials": false}},
+        {"uses": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", "with": {"node-version": "20.19.5"}},
+        {"name": "Native runner and network-free contract tests", "run": "test \"$RUNNER_OS\" = Linux\ntest \"$RUNNER_ARCH\" = X64\ntest \"$(uname -m)\" = x86_64\nnode --test reviewer/reviewer.test.mjs\npython3 -B reviewer/extract_test.py\npython3 -B reviewer/migration_test.py"},
+        {"name": "Collect only the frozen same-repository artifact", "run": "node reviewer/collect.mjs", "env": {"GITHUB_TOKEN": "${{ github.token }}"}},
+        {"name": "Check exact package identity before launch", "run": "python3 -B reviewer/extract.py"},
+        {"name": "Separate reviewer probe as runner user without network", "run": "node_path=$(command -v node)\noperator=$(id -un)\nsudo unshare --net -- runuser -u \"$operator\" -- env -i HOME=\"$HOME\" PATH=/usr/bin:/bin \"$node_path\" reviewer/probe.mjs"},
+        {"name": "Digest bounded synthetic evidence", "if": "always()", "run": "node reviewer/digest-evidence.mjs"},
+        {
+          "name": "Retain only bounded reviewer evidence",
+          "if": "always()",
+          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "with": {
+            "name": "reviewer-linux-08798a0a-${{ github.run_id }}",
+            "path": "out/reviewer-reproduction/transport.json\nout/reviewer-reproduction/environment.json\nout/reviewer-reproduction/commands.json\nout/reviewer-reproduction/checks.json\nout/reviewer-reproduction/node-canonical.json\nout/reviewer-reproduction/python-canonical.json\nout/reviewer-reproduction/mock-complete-canonical.json\nout/reviewer-reproduction/mock-deny-aggregate-canonical.json\nout/reviewer-reproduction/mock-deny-authored-canonical.json\nout/reviewer-reproduction/result.json\nout/reviewer-reproduction/failure.json\nout/reviewer-reproduction/digests.json",
+            "if-no-files-found": "warn",
+            "retention-days": 7,
+            "overwrite": false
+          }
+        }
+      ]
+    }
+  }
+}
