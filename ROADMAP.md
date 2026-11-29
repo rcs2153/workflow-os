@@ -86,11 +86,33 @@ phase` language does not supersede the active queue.
 
 | Stage | Status |
 | --- | --- |
-| Now | Fix the two [preview adoption blockers](docs/implementation-plans/0.4.0-preview.1-readmission-after-fresh-evaluation.md), then freeze and independently verify a new exact native candidate pair. Publication remains unauthorized. |
-| Next | Separately admit and quietly release that local preview, then return to the [finite cross-harness proof](#cross-harness-exit-criteria) and scoped v1 decision. The intended-host gate remains unmet for that proof. |
+| Now | Fix [P0 receipt-preserving filesystem-to-SQLite migration](#preview-migration-release-blocker). Preview admission is denied and publication remains unauthorized. |
+| Next | Correct the recorded adopter-facing truth and authoring guidance; freeze and verify a replacement pair and rerun the independent adoption path before separate admission and publication decisions. Then return to the [finite cross-harness proof](#cross-harness-exit-criteria) and scoped v1 decision. The intended-host gate remains unmet. |
 | After Scoped V1 Decision | [Authority Continuation Profile Phases 1–3](#post-v1-authority-continuation-tranche), then the first bounded cross-host proof. |
 | Later | Terminal proof, federation, comparative evaluation, reasoning lineage, and [broader runtime and provider work](#later-strategic-capabilities). |
 | Closed | [Hosted partial-run recovery](docs/concepts/HOSTED_PARTIAL_RUN_CREATION_FINAL_ACCEPTANCE.md), [public positioning](https://github.com/rcs2153/workflow-os/pull/907), and the [four independently reverified local fixes](#closed-evaluation-findings). These do not admit hosted production, live dispatch, or publication. |
+
+### Preview Migration Release Blocker
+
+The [independent November 29 finding and denial](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#exact-pair-admission-decision)
+bind to `0bd55c9f021a6dbe63eaeb6ca887e97382ef546e`. The next implementation
+must migrate authority receipts explicitly or retain them as a verified
+immutable companion. Never discard receipts. Bind them to the migration
+inventory, fingerprint, stage verification, activation and replay; verify
+address, identity, references, counts and digests. Test ordinary onboarding
+through both approvals, report creation, staging, activation, inspection
+and recovery, plus tamper, wrong address, duplicates/conflicts, interruptions
+and bounded diagnostics without path or payload disclosure. Recheck filesystem,
+SQLite, shared PostgreSQL, hosted recovery and fresh checkout; check whether
+the shared and hosted stores preserve the same receipt family coherently.
+
+Separately queued from the same review: align root `AGENTS.md` with the
+actual local, hosted-alpha and narrow provider boundaries and add a
+product-surface truth check; guide the full inactive-draft lifecycle with
+exact safe commands; and correct native archive availability in the README
+and verify assets and checksums when claiming they are published. Preserve
+the preview-only cold-agent substitution without claiming human usability.
+Do not reopen unrelated cross-harness scope.
 
 ### Closed Evaluation Findings
 
@@ -149,7 +171,7 @@ See the [release evidence rules](docs/release/0.4.0-preview.1_RELEASE_SCOPE_DECI
 
 | Item | Status and exact remaining gate | Decision authority | Evidence | Updated | Exit |
 | --- | --- | --- | --- | --- | --- |
-| P0 bounded local `0.4.0-preview.1` developer preview | **Exact-pair engineering verified; release not admitted.** The advisory and P1/P2 corrections landed in #991, #993, #994 and #996. Both retained archives bind patched source `08798a0a`; native macOS and Linux golden paths, separate reviewer reproductions on disclosed shared infrastructure, exact-source CI, and the refreshed audit are recorded. The operator accepted a cold-agent trial for this exact preview only; no human usability was measured. Next: a separate exact-pair admission decision. The separate admission decision must assess the recorded assurance limits and confirm candidate eligibility and audit freshness. Do not repeat verified tests without new evidence, and do not transfer acceptance from retired `cbab786b`. Publication and announcement remain separately gated. | Delegated maintainer owns implementation and evidence collection; role-separated reviewer assesses named release claims; release authority separately admits and authorizes external transitions. | [Readmission plan](docs/implementation-plans/0.4.0-preview.1-readmission-after-fresh-evaluation.md), [current checklist](docs/release/0.4.0-preview.1_RELEASE_CHECKLIST.md#current-local-preview-acceptance), and [replacement engineering and reviewer evidence](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#replacement-engineering-and-partial-assurance) | 2026-11-29 | Replacement pair passes both P1 gates, exact-source macOS/Linux golden paths, assurance and the scoped cold-agent first-use requirement; scoped publication completed without broader claims. |
+| P0 bounded local `0.4.0-preview.1` developer preview | **Admission denied; publication unauthorized.** The independent review of exact main `0bd55c9f` found that receipt-bearing approval-governed filesystem state cannot migrate to SQLite. The defect is present in frozen source `08798a0a`. Preserve the existing evidence and fix the supported path before freezing and independently rechecking a replacement pair. | Delegated maintainer owns implementation and evidence collection; role-separated reviewer assesses named release claims; release authority separately admits and authorizes external transitions. | [Readmission plan](docs/implementation-plans/0.4.0-preview.1-readmission-after-fresh-evaluation.md), [current checklist](docs/release/0.4.0-preview.1_RELEASE_CHECKLIST.md#current-local-preview-acceptance), and [exact-pair admission](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#exact-pair-admission-decision) | 2026-11-29 | Replacement pair passes both P1 gates, exact-source macOS/Linux golden paths, assurance and the scoped cold-agent first-use requirement; receipt-bearing migration preserves authority evidence after activation; scoped publication completed without broader claims. |
 | P0 cross-harness authoritative continuation | **Blocked at intended-host qualification.** Bind a verified isolated host, operator and capture custody to the stopped launch, review its exact manifest independently, then measure no-dispatch behavior under a separate scoped decision. | Host operator supplies and owns the boundary evidence; independent reviewer assesses it; delegated maintainer records the governed decision. A live sandbox action needs its own exact-target grant. | [Zero-egress preboot evidence](docs/implementation-plans/live-sandbox-continuation-admission-plan.md#zero-egress-preboot-payload) and [milestone plan](docs/implementation-plans/cross-harness-authoritative-continuation-milestone-plan.md) | 2026-11-16 | All [exit criteria](#cross-harness-exit-criteria) are evidenced on the declared boundary, including independent reconstruction. |
 | Scoped v1 decision | **Queued, not declared.** Review the completed proof and decide whether the local kernel plus one supported consequential handoff is the v1 contract. | Maintainer and release decision authority, informed by independent evidence. | [Current Product Contract](docs/user-guide/current-product-contract.md) and [closed local evaluation](#closed-evaluation-findings) | 2026-11-16 | Record the supported contract and enter release hardening, or name the remaining non-negotiable criteria before adding work. |
 
