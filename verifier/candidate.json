@@ -1,0 +1,14 @@
+{
+  "source": "08798a0ac82c96f1e0ae3e64f6f7543091755a08",
+  "target": "x86_64-unknown-linux-musl",
+  "version": "0.4.0-preview.1",
+  "repository": "rcs2153/workflow-os",
+  "repository_id": 1248365461,
+  "run": 45139216332,
+  "artifact": 14801088033,
+  "size": 6384368,
+  "zip": "5da845e2a72f3100e5cd752760b4ba8e68d88627562ccb8cb376e224f72c1a94",
+  "archive": "963f0f97db46be39f02892f3ab09978612b53bf66fc677ea62c06577009de2de",
+  "binary": "182ae9e7ac35c672670bff83e28fd27b50e4d41bdabc6ae16bbe9a324fef74c3",
+  "evidence": "a7a76309b76500bd2cc5b17ea94dfe2fce7e97b125ed31519cb2c886a0c4448b"
+}

@@ -1,0 +1,33 @@
+{
+  "name": "Exact Linux preview engineering trial (non-release)",
+  "on": {"push": {"branches": ["codex/preview-native-linux-08798a0a-trial"]}},
+  "permissions": {"actions": "read", "contents": "read"},
+  "concurrency": {"group": "preview-native-linux-08798a0a-trial", "cancel-in-progress": false},
+  "jobs": {
+    "review": {
+      "if": "github.repository == 'rcs2153/workflow-os' && github.ref == 'refs/heads/codex/preview-native-linux-08798a0a-trial' && github.run_attempt == '1'",
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 12,
+      "steps": [
+        {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"persist-credentials": false}},
+        {"uses": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", "with": {"node-version": "20.19.5"}},
+        {"name": "Contract tests", "run": "test \"$RUNNER_ARCH\" = X64\ntest \"$(uname -m)\" = x86_64\nnode --test verifier/contract.test.mjs\npython3 verifier/extract_test.py"},
+        {"name": "Collect exact same-repository artifact", "run": "node verifier/collect.mjs", "env": {"GH_SOURCE_READ_TOKEN": "${{ github.token }}"}},
+        {"name": "Verify package before execution", "run": "python3 verifier/extract.py"},
+        {"name": "Native candidate trial without network", "run": "node_path=$(command -v node)\noperator=$(id -un)\nsudo unshare --net -- runuser -u \"$operator\" -- env -i HOME=\"$HOME\" PATH=/usr/bin:/bin \"$node_path\" verifier/trial.mjs\ncat out/linux-review/result.json"},
+        {
+          "name": "Retain bounded engineering evidence only",
+          "if": "always()",
+          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "with": {
+            "name": "native-linux-08798a0a-engineering-${{ github.run_id }}",
+            "path": "out/linux-review/transport.json\nout/linux-review/native-commands.json\nout/linux-review/failure-observation.json\nout/linux-review/result.json",
+            "if-no-files-found": "warn",
+            "retention-days": 7,
+            "overwrite": false
+          }
+        }
+      ]
+    }
+  }
+}
