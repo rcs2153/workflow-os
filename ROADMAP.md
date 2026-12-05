@@ -86,8 +86,8 @@ phase` language does not supersede the active queue.
 
 | Stage | Status |
 | --- | --- |
-| Now | Complete the role-separated review and current first-use disposition for the [verified replacement pair](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#current-local-preview-pair). Both native maintainer trials passed. The replacement is not admitted or published. |
-| Next | Decide exact-pair admission, then publication and quiet cohort testing separately. Then return to the [finite cross-harness proof](#cross-harness-exit-criteria) and scoped v1 decision. The intended-host gate remains unmet. |
+| Now | Evaluate the [published developer prerelease](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#verified-public-downloads) with a quiet maintainer cohort. The exact pair `7c5e5801` is admitted and its public assets verified; human first-use is unmeasured. |
+| Next | Review first-use evidence before considering a separate announcement. Return to the [finite cross-harness proof](#cross-harness-exit-criteria) and scoped v1 decision in active-queue order. The intended-host gate remains unmet. |
 | After Scoped V1 Decision | [Authority Continuation Profile Phases 1–3](#post-v1-authority-continuation-tranche), then the first bounded cross-host proof. |
 | Later | Terminal proof, federation, comparative evaluation, reasoning lineage, and [broader runtime and provider work](#later-strategic-capabilities). |
 | Closed | [Hosted partial-run recovery](docs/concepts/HOSTED_PARTIAL_RUN_CREATION_FINAL_ACCEPTANCE.md), [public positioning](https://github.com/rcs2153/workflow-os/pull/907), and the [four independently reverified local fixes](#closed-evaluation-findings). These do not admit hosted production, live dispatch, or publication. |
@@ -95,8 +95,8 @@ phase` language does not supersede the active queue.
 ### Preview Migration Release Blocker
 
 The [independent November 29 finding and denial](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#exact-pair-admission-decision)
-bind to `0bd55c9f021a6dbe63eaeb6ca887e97382ef546e`. The next implementation
-must migrate authority receipts explicitly or retain them as a verified
+bind to `0bd55c9f021a6dbe63eaeb6ca887e97382ef546e` and remain historical.
+The correction had to migrate authority receipts explicitly or retain them as a verified
 immutable companion. Never discard receipts. Bind them to the migration
 inventory, fingerprint, stage verification, activation and replay; verify
 address, identity, references, counts and digests. Test ordinary onboarding
@@ -107,14 +107,17 @@ SQLite, shared PostgreSQL, hosted recovery and fresh checkout; check whether
 the shared and hosted stores preserve the same receipt family coherently.
 
 See the [receipt-preserving migration implementation report](docs/concepts/RECEIPT_PRESERVING_SQLITE_MIGRATION_REPORT.md).
-The attempted release remains denied. Verify the correction in the replacement
-candidate's independent downstream rerun before reconsidering admission.
+The attempted release remains denied for that old pair. The replacement passed
+both native maintainer trials including receipt-aware migration and completed
+its [separate admission](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#current-exact-pair-admission-decision)
+and publication.
 
-Separately queued from the same review: align root `AGENTS.md` with the
+Separate corrections from the same review: align root `AGENTS.md` with the
 actual local, hosted-alpha and narrow provider boundaries and add a
 product-surface truth check; guide the full inactive-draft lifecycle with
 exact safe commands; and correct native archive availability in the README
-and verify assets and checksums when claiming they are published. Preserve
+and verify assets and checksums when claiming they are published. These are
+recorded in PRs #1008, #1009 and #1014. Preserve
 the preview-only cold-agent substitution without claiming human usability.
 Do not reopen unrelated cross-harness scope.
 
