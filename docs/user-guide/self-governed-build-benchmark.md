@@ -116,6 +116,35 @@ turning schema work into ambient authority.
 
 `phase-close` reads status and inspect output for the run, summarizes event counts, approval/retry/escalation counts, terminal posture, approval-presentation proof-record posture, and the phase-report fields that must be disclosed. It does not generate or persist a WorkReport artifact.
 
+### Attended Copy Receipt Wait
+
+The opt-in dogfood phase `operator-receipt` proves continuity across a
+copy-only operator handoff. Supply the usual phase context and set
+`--approved-scope "operator-receipt-v1 <manifest-sha256> <receipt-sha256> <helper-sha256>"`.
+Use exact lowercase SHA-256 values. The first proof-backed approval binds
+that intent; the kernel does not request administrator access or run a copy.
+
+After approval, use `status` or `next-action` on the same run and state
+directory. The kernel projects `waiting_for_operator_receipt`,
+`blocks_other_work: false` and `copy_replay_allowed: false`. This is not
+an actionable approval request. `phase-close` returns exit 3 and
+`phase_closed: false` for the non-terminal phase. Keep other authorized
+work runnable; do not close or block the whole goal on this result.
+
+After the operator has run the separate read-only verifier, place its JSON
+receipt in a local file and include the exact `run_id` as a top-level
+field. Submit it with
+`npm run dogfood:benchmark -- submit-receipt <run-id> <receipt-file> --state-dir <state-dir>`.
+The CLI checks the bound manifest, receipt and helper digests, the
+operator-reported stage identities, artifact count and inactive flags.
+A mismatch makes no transition. An exact retry after completion returns
+the original commitment without appending events. Interruption after the
+receipt decision but before terminal bookkeeping exposes reconciliation
+required, not permission to repeat the copy. This path trusts an
+attended local operator's report; it does not inspect protected files,
+attest OS identity, run host commands, or authorize boot. An older terminal
+run is not reopened or treated as proof of a copy.
+
 Fixed P0 bug: [Governed Phase Approval Handoff Context Bug](../concepts/GOVERNED_PHASE_APPROVAL_HANDOFF_CONTEXT_BUG.md) tracks the approval-context loss found during dogfooding. The runner now emits a required structured `approval_handoff` block.
 
 Fixed P0 follow-up: [Governed Phase Approval Handoff Preservation Bug](../concepts/GOVERNED_PHASE_APPROVAL_HANDOFF_PRESERVATION_BUG.md) tracks the agent-relay gap found after the runner-side fix. Agents must preserve and present the complete emitted block before asking a maintainer to approve. The approval request, including any final response that waits for approval, must not collapse the block into vague prose such as "waiting for approval."

@@ -1,0 +1,59 @@
+schema_version: workflowos.dev/v0
+id: dg/operator-receipt
+version: v0
+display_name: Offline Copy Receipt Dogfood
+description: Approve a copy-only handoff and wait for its bound operator verification receipt without executing host actions.
+owner:
+  owning_team: workflow-os-maintainers
+  maintainer: workflow-os
+  escalation_contact: workflow-os
+  lifecycle_status: experimental
+autonomy_level: level_2
+triggers:
+  - id: manual-start
+    kind: manual
+steps:
+  - id: copy-authorized
+    skill_ref:
+      id: local/d
+      version: v0
+    policy_requirements:
+      - id: local/d
+    approval_policy:
+      policy:
+        id: approval/d
+    idempotency_key_strategy:
+      type: derived
+    timeout:
+      duration: 5m
+    terminal_behavior: continue
+  - id: operator-receipt
+    skill_ref:
+      id: local/d
+      version: v0
+    policy_requirements:
+      - id: local/d
+    approval_policy:
+      policy:
+        id: approval/d
+    idempotency_key_strategy:
+      type: derived
+    timeout:
+      duration: 5m
+    terminal_behavior: fail_workflow
+cancellation_behavior: stop
+audit_requirements:
+  required: true
+  events:
+    - RunCreated
+    - ApprovalRequested
+    - ApprovalGranted
+    - RunResumed
+    - RunCompleted
+  store_references_only: true
+observability_requirements:
+  tracing: true
+  latency_tracking: true
+tags:
+  - dogfood
+  - phase-execution
