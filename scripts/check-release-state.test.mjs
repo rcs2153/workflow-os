@@ -97,11 +97,12 @@ test("product docs reject categorical capability drift and unsupported native-do
   ));
   assert.throws(() => validateProductSurface(missingLink, state), /link the native downloads/);
   for (const [file, heading, stale] of [
-    ["ROADMAP.md", "Roadmap At A Glance", "The replacement is not admitted or published."],
-    [path, "Maturity", "Publication is still unauthorized and separate."],
+    ["ROADMAP.md", "## Roadmap At A Glance", "The replacement is not admitted or published."],
+    ["ROADMAP.md", "### Separate Release Lane", "| P0 preview publication | **Blocked.** |"],
+    [path, "## Maturity", "Publication is still unauthorized and separate."],
   ]) {
     const contradiction = new Map(docs);
-    contradiction.set(file, docs.get(file).replace(`## ${heading}\n`, `## ${heading}\n\n${stale}\n`));
+    contradiction.set(file, docs.get(file).replace(`${heading}\n`, `${heading}\n\n${stale}\n`));
     assert.throws(() => validateProductSurface(contradiction, state), /current release summary must agree/);
   }
 });

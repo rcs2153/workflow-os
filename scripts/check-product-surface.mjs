@@ -15,10 +15,12 @@ export const productBoundaryPaths = [
 
 export const productSurfacePaths = [...productBoundaryPaths, "ROADMAP.md"];
 
-function checkPublishedSummary(documents, path, heading, evidenceLink) {
-  const section = (documents.get(path) ?? "").split(/\r?\n(?=## )/)
-    .find((part) => part.startsWith(`## ${heading}\n`) || part.startsWith(`## ${heading}\r\n`)) ?? "";
-  const stale = /\b(?:not (?:yet |admitted or )?published|neither admitted nor published|publication\s+(?:(?:is|remains)\s+)?(?:still\s+)?(?:unauthorized|not authorized|blocked|pending))\b/i;
+function checkPublishedSummary(documents, path, heading, evidenceLink, level = 2) {
+  const headingLine = `${"#".repeat(level)} ${heading}`;
+  const sectionBreak = new RegExp(`\\r?\\n(?=#{1,${level}} )`);
+  const section = (documents.get(path) ?? "").split(sectionBreak)
+    .find((part) => part.startsWith(`${headingLine}\n`) || part.startsWith(`${headingLine}\r\n`)) ?? "";
+  const stale = /\b(?:not (?:yet |admitted or )?published|neither admitted nor published|publication\s+(?:\|\s*)?\**(?:(?:is|remains)\s+)?(?:still\s+)?(?:unauthorized|not authorized|blocked|pending))\b/i;
   if (!section.includes(evidenceLink) || !/\bpublished\b/i.test(section) || stale.test(section)) {
     throw new Error(`${path} current release summary must agree with the verified published prerelease`);
   }
@@ -44,6 +46,7 @@ export function validateProductSurface(documents, releaseState) {
       throw new Error("README.md must link the native downloads to the verified prerelease");
     }
     checkPublishedSummary(documents, "ROADMAP.md", "Roadmap At A Glance", "#verified-public-downloads");
+    checkPublishedSummary(documents, "ROADMAP.md", "Separate Release Lane", "#verified-public-downloads", 3);
     checkPublishedSummary(
       documents, "docs/user-guide/current-product-contract.md", "Maturity",
       `https://github.com/rcs2153/workflow-os/releases/tag/v${releaseState.version}`,

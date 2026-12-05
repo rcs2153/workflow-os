@@ -273,14 +273,17 @@ nested harnesses, and production hosting remain later work.
 
 ### Separate Release Lane
 
-| Item | Status and exact remaining gate | Decision authority | Evidence | Updated | Exit |
-| --- | --- | --- | --- | --- | --- |
-| P0 preview publication | **Blocked.** Pin the exact proposed release source, produce its matching candidate pair, verify both artifacts and obtain independent source and artifact assurance, then bind a separate decision for every intended external publication transition. | Release maintainer owns the candidate; independent reviewer supplies assurance; publication requires explicit scoped release authority. | [Release checklist](docs/release/0.4.0-preview.1_RELEASE_CHECKLIST.md#5-separate-publication-decision) and [release state](docs/release/0.4.0-preview.1_RELEASE_STATE.json) | 2026-11-16 | Exact source, artifacts and verification agree; only the explicitly authorized external transitions are executed and recorded. |
+The exact `v0.4.0-preview.1` pair from `7c5e5801` is published as a GitHub
+prerelease. The [verified public downloads](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#verified-public-downloads)
+record both native archives and their checksums.
 
-`publication_authorized` remains `false`. The corrected native pair at
-`e3c0a3ad` is evidence for that source only. Neither the local v1-candidate
-assessment nor any hosted rehearsal authorizes publication or reuse for a
-newer source. Release execution is not the next product milestone.
+The [release-state record](docs/release/0.4.0-preview.1_RELEASE_STATE.json)
+keeps `publication_authorized: false` because recording a completed
+publication does not grant another transition. The earlier `e3c0a3ad`
+candidate remains historical evidence for that source only. Registry
+publication, outreach, announcement, and any new release require separate
+scoped decisions. Follow the [Active Delivery Queue](#active-delivery-queue)
+for the pending cohort evidence and product work.
 
 ## Product Delivery Evidence And History
 
