@@ -4848,6 +4848,7 @@ fn print_first_run_artifact_result(
             "inspect: workflow-os inspect {}",
             run.snapshot.identity.run_id
         );
+        println!("review_recommendations: workflow-os first-run");
         if verbose {
             println!("report_body: not_rendered");
             println!("checks: skipped");
