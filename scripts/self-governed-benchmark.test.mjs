@@ -792,6 +792,14 @@ test("operator receipt survives restart, does not block other runs, and is consu
     assert.equal(approved.blocks_other_work, false);
     assert.equal(approved.terminal, false);
     assert.equal(approved.boot_authorized, false);
+    const beforeRead = cli("inspect", id).stdout;
+    const next = runHelper(["next-action", id, "--state-dir", dir, "--no-build"]);
+    assert.equal(next.status, 0, next.stderr);
+    assert.match(next.stdout, /^blocks_other_work: false$/m);
+    assert.match(next.stdout, /^copy_replay_allowed: false$/m);
+    assert.match(next.stdout, /^status: waiting_for_operator_receipt$/m);
+    assert.match(next.stdout, /^terminal: false$/m);
+    assert.equal(cli("inspect", id).stdout, beforeRead);
     const pending = runHelper(["phase-close", id, "--phase", "operator-receipt", "--state-dir", dir, "--no-build"]);
     assert.equal(pending.status, 3, pending.stderr);
     assert.match(pending.stdout, /phase_closed: false[\s\S]*blocks_other_work: false/);

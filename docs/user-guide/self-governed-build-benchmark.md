@@ -124,8 +124,14 @@ copy-only operator handoff. Supply the usual phase context and set
 Use exact lowercase SHA-256 values. The first proof-backed approval binds
 that intent; the kernel does not request administrator access or run a copy.
 
-After approval, use `status` or `next-action` on the same run and state
-directory. The kernel projects `waiting_for_operator_receipt`,
+After approval, query the same run and state directory:
+
+```sh
+npm run dogfood:benchmark -- next-action <run-id> --state-dir <state-dir>
+```
+
+The helper forwards the kernel's read-only response. Both `status` and
+`next-action` project `waiting_for_operator_receipt`,
 `blocks_other_work: false` and `copy_replay_allowed: false`. This is not
 an actionable approval request. `phase-close` returns exit 3 and
 `phase_closed: false` for the non-terminal phase. Keep other authorized
