@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 
 import { validatePublicReleaseDownloads, validateReleaseStateSnapshot } from "./check-release-state.mjs";
-import { productBoundaryPaths, validateProductSurface } from "./check-product-surface.mjs";
+import { productSurfacePaths, validateProductSurface } from "./check-product-surface.mjs";
 
 const finalCommit = "0d5a9c2ae26f42fc4efa907942a66e49a9e41c59";
 const workflowCommit = "b0bbb4994c8b6b9816e43e38eae8cd17005e908a";
@@ -70,7 +70,7 @@ test("rejects draft releases, tag drift, and ambiguous or missing asset inventor
 });
 
 test("product docs reject categorical capability drift and unsupported native-download claims", async () => {
-  const docs = new Map(await Promise.all(productBoundaryPaths.map(async (path) => [
+  const docs = new Map(await Promise.all(productSurfacePaths.map(async (path) => [
     path,
     await readFile(new URL(`../${path}`, import.meta.url), "utf8"),
   ])));
@@ -96,6 +96,14 @@ test("product docs reject categorical capability drift and unsupported native-do
     "https://github.com/rcs2153/workflow-os/releases",
   ));
   assert.throws(() => validateProductSurface(missingLink, state), /link the native downloads/);
+  for (const [file, heading, stale] of [
+    ["ROADMAP.md", "Roadmap At A Glance", "The replacement is not admitted or published."],
+    [path, "Maturity", "Publication is still unauthorized and separate."],
+  ]) {
+    const contradiction = new Map(docs);
+    contradiction.set(file, docs.get(file).replace(`## ${heading}\n`, `## ${heading}\n\n${stale}\n`));
+    assert.throws(() => validateProductSurface(contradiction, state), /current release summary must agree/);
+  }
 });
 
 function fixture() {

@@ -8092,6 +8092,9 @@ fn scaffolded_approval_authority_receipt_survives_sqlite_migration() {
     let staged = stage(&receipt);
     assert!(staged.status.success(), "{}", stderr(&staged));
     assert!(stdout(&staged).contains("migration_status: verified_inactive"));
+    assert!(stdout(&staged).contains("authority_evidence_companion_required: true"));
+    assert!(stdout(&staged).contains("Preserve the original filesystem state"));
+    assert!(!stdout(&staged).contains(project.path().to_str().expect("test path")));
     let verification: serde_json::Value =
         serde_json::from_slice(&fs::read(&receipt).expect("read migration receipt"))
             .expect("parse migration receipt");
@@ -8145,6 +8148,9 @@ fn scaffolded_approval_authority_receipt_survives_sqlite_migration() {
 
     let activated = activate();
     assert!(activated.status.success(), "{}", stderr(&activated));
+    assert!(stdout(&activated).contains("authority_evidence_companion_required: true"));
+    assert!(stdout(&activated).contains("for restore and authority-evidence recovery"));
+    assert!(!stdout(&activated).contains(project.path().to_str().expect("test path")));
     let backend = SqliteStateBackend::open(&database).expect("activated SQLite database");
     assert!(backend.health_check().expect("destination health").healthy);
     assert_eq!(
@@ -8205,6 +8211,7 @@ fn state_migration_cli_stages_inactive_then_explicitly_activates() {
 
     assert!(staged.status.success(), "{}", stderr(&staged));
     assert!(stdout(&staged).contains("migration_status: verified_inactive"));
+    assert!(!stdout(&staged).contains("authority_evidence_companion_required"));
     assert!(receipt.exists());
     assert!(SqliteStateBackend::open(&database).is_err());
 
@@ -8222,6 +8229,7 @@ fn state_migration_cli_stages_inactive_then_explicitly_activates() {
 
     assert!(activated.status.success(), "{}", stderr(&activated));
     assert!(stdout(&activated).contains("migration_status: ready"));
+    assert!(!stdout(&activated).contains("authority_evidence_companion_required"));
     let backend = SqliteStateBackend::open(&database).expect("activated backend opens");
     assert_ne!(
         backend

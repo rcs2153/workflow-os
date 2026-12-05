@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 
-import { productBoundaryPaths, validateProductSurface } from "./check-product-surface.mjs";
+import { productSurfacePaths, validateProductSurface } from "./check-product-surface.mjs";
 
 const requiredFiles = [
   "README.md",
@@ -46,7 +46,7 @@ if (missing.length > 0) {
   throw new Error(`Missing required documentation files: ${missing.join(", ")}`);
 }
 
-const productDocuments = new Map(await Promise.all(productBoundaryPaths.map(async (path) => [
+const productDocuments = new Map(await Promise.all(productSurfacePaths.map(async (path) => [
   path,
   await readFile(join(root, path), "utf8"),
 ])));
