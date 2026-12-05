@@ -46,10 +46,12 @@ if (missing.length > 0) {
   throw new Error(`Missing required documentation files: ${missing.join(", ")}`);
 }
 
-validateProductSurface(new Map(await Promise.all(productBoundaryPaths.map(async (path) => [
+const productDocuments = new Map(await Promise.all(productBoundaryPaths.map(async (path) => [
   path,
   await readFile(join(root, path), "utf8"),
-]))));
+])));
+const releaseState = JSON.parse(await readFile(join(root, "docs/release/0.4.0-preview.1_RELEASE_STATE.json"), "utf8"));
+validateProductSurface(productDocuments, releaseState);
 
 for (const file of allFiles) {
   if (!file.endsWith(".md")) {

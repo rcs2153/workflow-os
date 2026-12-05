@@ -49,8 +49,8 @@ export function validatePublicReleaseDownloads({ state, release, tagCommit }) {
       !isExactCommit(tagCommit) || tagCommit !== state.candidate_source_commit) {
     fail(["the public prerelease and resolved tag must match the exact candidate"]);
   }
-  if (!Array.isArray(release.assets)) {
-    fail(["the public release must provide an attached asset inventory"]);
+  if (!Array.isArray(release.assets) || release.assets.length !== candidateTargets.size * 2) {
+    fail(["the public release must provide exactly two native archives and two attached checksums"]);
   }
   if (state.candidates?.length !== candidateTargets.size ||
       ![...candidateTargets].every((target) => state.candidates.some((candidate) =>
@@ -74,7 +74,7 @@ export function validatePublicReleaseDownloads({ state, release, tagCommit }) {
       [`${archive}.sha256`, checksumDigest, Buffer.byteLength(checksum)],
     ]) {
       const asset = assets.get(name);
-      if (!isPositiveInteger(asset?.id) || asset?.state !== "uploaded" ||
+    if (!isPositiveInteger(asset?.id) || asset?.state !== "uploaded" ||
           !isPositiveInteger(asset?.size) || (size !== undefined && asset.size !== size) ||
           asset.digest !== `sha256:${digest}`) {
         errors.push(`public release asset ${name} is missing, incomplete, or does not match the candidate`);
@@ -314,6 +314,18 @@ export function validateReleaseStateSnapshot({
   if (errors.length > 0) {
     fail(errors);
   }
+  if (state.public_download_evidence !== undefined) {
+    validateRecordedPublicDownloads(state);
+  }
+}
+
+export function validateRecordedPublicDownloads(state) {
+  const evidence = state?.public_download_evidence;
+  if (typeof evidence?.observed_at !== "string" ||
+      !Number.isFinite(Date.parse(evidence.observed_at))) {
+    fail(["public download claim requires a dated observation"]);
+  }
+  validatePublicReleaseDownloads({ state, release: evidence.release, tagCommit: evidence.tag_commit });
 }
 
 async function run() {

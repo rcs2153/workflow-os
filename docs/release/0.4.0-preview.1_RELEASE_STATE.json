@@ -2,6 +2,46 @@
   "schema_version": "workflowos.dev/release-state/v1",
   "version": "0.4.0-preview.1",
   "publication_authorized": false,
+  "public_download_evidence": {
+    "observed_at": "2026-12-05T06:22:48Z",
+    "tag_commit": "7c5e58012c5861637f0527716ecb358e83e7288b",
+    "release": {
+      "id": 470072495,
+      "tag_name": "v0.4.0-preview.1",
+      "prerelease": true,
+      "draft": false,
+      "assets": [
+        {
+          "id": 835502858,
+          "name": "workflow-os-v0.4.0-preview.1-aarch64-apple-darwin.tar.gz",
+          "state": "uploaded",
+          "size": 5741018,
+          "digest": "sha256:46df7543613f9cdcda3de6654dc81ad2f8ca9ba10d06583987a5085744d7f134"
+        },
+        {
+          "id": 835502926,
+          "name": "workflow-os-v0.4.0-preview.1-aarch64-apple-darwin.tar.gz.sha256",
+          "state": "uploaded",
+          "size": 123,
+          "digest": "sha256:b36a15ea61bb64607bff552d36ad7e79c873e4db81726220a95a1711095a0f5e"
+        },
+        {
+          "id": 835502966,
+          "name": "workflow-os-v0.4.0-preview.1-x86_64-unknown-linux-musl.tar.gz",
+          "state": "uploaded",
+          "size": 6384640,
+          "digest": "sha256:75f38c8cfd1747c83ac711bac741f858e109eda46fa90ffc3391916094e41084"
+        },
+        {
+          "id": 835503026,
+          "name": "workflow-os-v0.4.0-preview.1-x86_64-unknown-linux-musl.tar.gz.sha256",
+          "state": "uploaded",
+          "size": 128,
+          "digest": "sha256:c7474f3677a822312ebe703eb15940320a28b3e99abd06b51b9fc3af8c1faa2d"
+        }
+      ]
+    }
+  },
   "authority_paths": [
     "ROADMAP.md",
     "docs/concepts/0.4.0-preview.1_FINAL_PACKAGING_IMPLEMENTATION_REPORT.md",

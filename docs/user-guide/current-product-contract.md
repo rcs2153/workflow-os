@@ -111,9 +111,9 @@ The hosted API/worker is a single-tenant no-write alpha, not production hosting.
 External writes are limited to explicit GitHub sandbox paths for PR comments and managed draft PRs.
 Side-effect governance is implemented on documented paths; it is not general provider automation.
 
-- **Release preparation identity:** `0.4.0-preview.1`.
+- **Published developer prerelease:** [`0.4.0-preview.1`](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.1).
 - **Release title:** Continuity of Authority Developer Preview.
-- **Next release scope:** bounded local onboarding, governed validation/report
+- **Release scope:** bounded local onboarding, governed validation/report
   output, approval/denial and durable recovery/replay; see the
   [scope decision](../release/0.4.0-preview.1_RELEASE_SCOPE_DECISION.md).
 - **Repository maturity:** active governed-execution and continuity preview.
