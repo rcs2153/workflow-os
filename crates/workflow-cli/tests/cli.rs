@@ -1907,6 +1907,9 @@ fn first_run_explicit_artifact_path_quietly_persists_and_replays_exactly() {
     assert!(start_out.contains("status: completed"));
     assert!(start_out.contains("route: quiet_proceed"));
     assert!(start_out.contains(&format!("report_id: report/{run_id}")));
+    assert!(start_out
+        .lines()
+        .any(|line| line == "review_recommendations: workflow-os first-run"));
     assert!(!start_out.contains("approval_handoff_required: true"));
 
     let backend = LocalStateBackend::new(project.state_root()).expect("state backend");
@@ -2033,6 +2036,9 @@ fn first_run_explicit_artifact_path_quietly_persists_and_replays_exactly() {
     );
     assert!(retry.status.success(), "{}", stderr(&retry));
     assert!(stdout(&retry).contains("report_artifact_posture: already_persisted"));
+    assert!(stdout(&retry)
+        .lines()
+        .any(|line| line == "review_recommendations: workflow-os first-run"));
 
     let json_retry = workflow_os(
         &project,
@@ -2050,6 +2056,7 @@ fn first_run_explicit_artifact_path_quietly_persists_and_replays_exactly() {
     assert_eq!(json["mode"], "first_run_governed_report_artifact");
     assert_eq!(json["status"], "completed");
     assert_eq!(json["report_artifact_posture"], "already_persisted");
+    assert!(json.get("review_recommendations").is_none());
     assert!(json.get("report_body").is_none());
     assert!(json.get("sections").is_none());
 
