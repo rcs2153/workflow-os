@@ -13,6 +13,17 @@ export const productBoundaryPaths = [
   "docs/user-guide/current-product-contract.md",
 ];
 
+export const productSurfacePaths = [...productBoundaryPaths, "ROADMAP.md"];
+
+function checkPublishedSummary(documents, path, heading, evidenceLink) {
+  const section = (documents.get(path) ?? "").split(/\r?\n(?=## )/)
+    .find((part) => part.startsWith(`## ${heading}\n`) || part.startsWith(`## ${heading}\r\n`)) ?? "";
+  const stale = /\b(?:not (?:yet |admitted or )?published|neither admitted nor published|publication\s+(?:(?:is|remains)\s+)?(?:still\s+)?(?:unauthorized|not authorized|blocked|pending))\b/i;
+  if (!section.includes(evidenceLink) || !/\bpublished\b/i.test(section) || stale.test(section)) {
+    throw new Error(`${path} current release summary must agree with the verified published prerelease`);
+  }
+}
+
 export function validateProductSurface(documents, releaseState) {
   for (const path of productBoundaryPaths) {
     const content = documents.get(path) ?? "";
@@ -32,6 +43,11 @@ export function validateProductSurface(documents, releaseState) {
     )) {
       throw new Error("README.md must link the native downloads to the verified prerelease");
     }
+    checkPublishedSummary(documents, "ROADMAP.md", "Roadmap At A Glance", "#verified-public-downloads");
+    checkPublishedSummary(
+      documents, "docs/user-guide/current-product-contract.md", "Maturity",
+      `https://github.com/rcs2153/workflow-os/releases/tag/v${releaseState.version}`,
+    );
   } else if (!/GitHub-generated source archives only\. The published previews have\s+no attached native binaries or checksum files\./.test(readme)) {
     throw new Error("README.md must disclose the currently verified source-only release downloads");
   }

@@ -124,10 +124,10 @@ Side-effect governance is implemented on documented paths; it is not general pro
   general provider-write product.
 - **Primary audience today:** maintainers, infrastructure engineers, security
   engineers, and teams evaluating governed agent work.
-- **Release blockers:** the old pair is ineligible. The [readmission plan](../implementation-plans/0.4.0-preview.1-readmission-after-fresh-evaluation.md)
-  gates a patched replacement pair on binary onboarding and executable
-  approval handoffs, exact-source validation, and fresh acceptance.
-  Publication is still unauthorized and separate. The finite
+- **Release evidence:** the old pair remains ineligible; the published
+  replacement has [verified native downloads](../concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#verified-public-downloads).
+  The quiet maintainer cohort remains pending. Further publication actions
+  and any launch announcement require separate authority. The finite
   [cross-harness proof](../../ROADMAP.md#cross-harness-exit-criteria) gates the
   scoped v1 decision, not the local preview by itself.
 

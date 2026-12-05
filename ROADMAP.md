@@ -182,6 +182,28 @@ See the [release evidence rules](docs/release/0.4.0-preview.1_RELEASE_SCOPE_DECI
 | P0 cross-harness authoritative continuation | **Blocked at intended-host qualification.** Bind a verified isolated host, operator and capture custody to the stopped launch, review its exact manifest independently, then measure no-dispatch behavior under a separate scoped decision. | Host operator supplies and owns the boundary evidence; independent reviewer assesses it; delegated maintainer records the governed decision. A live sandbox action needs its own exact-target grant. | [Zero-egress preboot evidence](docs/implementation-plans/live-sandbox-continuation-admission-plan.md#zero-egress-preboot-payload) and [milestone plan](docs/implementation-plans/cross-harness-authoritative-continuation-milestone-plan.md) | 2026-11-16 | All [exit criteria](#cross-harness-exit-criteria) are evidenced on the declared boundary, including independent reconstruction. |
 | Scoped v1 decision | **Queued, not declared.** Review the completed proof and decide whether the local kernel plus one supported consequential handoff is the v1 contract. | Maintainer and release decision authority, informed by independent evidence. | [Current Product Contract](docs/user-guide/current-product-contract.md) and [closed local evaluation](#closed-evaluation-findings) | 2026-11-16 | Record the supported contract and enter release hardening, or name the remaining non-negotiable criteria before adding work. |
 
+#### Published Preview Feedback
+
+An isolated independent review of `545a8cde9b19af0140fe2a9908aec33520768f73`
+verified both public package identities and exercised macOS arm64 end to end
+on an unrelated repository. It did not execute Linux natively or establish
+production hosting, provider-write, or cross-harness readiness. The old
+receipt-bearing migration P0 did not reproduce on the shipped binary.
+
+- **P2, contradictory release wording:** [#1015](https://github.com/rcs2153/workflow-os/pull/1015)
+  reconciled the roadmap and release-scope document. The current product
+  contract now follows that decision; focused checks reject contradictory
+  current summaries when verified public download evidence exists.
+- **P2, companion backup guidance:** current source adds a human CLI reminder
+  after staging and activation when authority receipts require the original
+  filesystem companion. This does not change migration or JSON behavior or
+  alter the already published binaries.
+
+Use these dispositions before directing the quiet cohort to current source
+guidance. Participant success should include a first real WorkReport and a
+reviewed useful procedure, with first-time human outcomes separate from
+engineering rehearsals. Cohort and announcement authority are unchanged.
+
 #### Cross-Harness Exit Criteria
 
 This milestone follows the local developer-preview lane above. Its independent

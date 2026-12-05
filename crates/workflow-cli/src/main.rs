@@ -82,7 +82,7 @@ use workflow_core::{
     LocalStateInspection, LocalStateIssue, LocalStateIssueSeverity, LocalWorkflowCatalogStore,
     RedactionMetadata, SideEffectId, SideEffectRecordStore, SideEffectSensitivity, SkillDefinition,
     SkillHandler, SkillInput, SkillOutput, SpecContentHash, SqliteStateBackend, StateBackend,
-    StateMigrationDestinationId, StateMigrationId, StateMigrationPlan,
+    StateMigrationDestinationId, StateMigrationId, StateMigrationPlan, StateMigrationRecordFamily,
     StateMigrationVerificationReceipt, Timestamp, WorkReport,
     WorkReportArtifactHighAssuranceRequirement, WorkReportArtifactLocationExpectation,
     WorkReportArtifactLocatorClass, WorkReportArtifactStore, WorkReportBodyCommitmentPosture,
@@ -3787,6 +3787,7 @@ fn state_migrate_sqlite_command(
         println!("destination_id: {destination_id}");
         println!("source_preserved: true");
         println!("runtime_selected: false");
+        print_migration_companion_backup_guidance(&receipt);
         println!(
             "next_step: workflow-os state activate-sqlite --destination <path> --receipt <path>"
         );
@@ -3832,8 +3833,21 @@ fn state_activate_sqlite_command(
         println!("healthy: {}", health.healthy);
         println!("source_preserved: true");
         println!("automatic_selection: false");
+        print_migration_companion_backup_guidance(&receipt);
     }
     Ok(())
+}
+
+fn print_migration_companion_backup_guidance(receipt: &StateMigrationVerificationReceipt) {
+    if receipt.record_counts().iter().any(|entry| {
+        entry.family() == StateMigrationRecordFamily::GovernanceDecisionAuthorityReceipts
+            && entry.count() > 0
+    }) {
+        println!("authority_evidence_companion_required: true");
+        println!(
+            "backup_guidance: Preserve the original filesystem state with the SQLite database and verification receipt for restore and authority-evidence recovery."
+        );
+    }
 }
 
 fn state_upgrade_sqlite_command(
