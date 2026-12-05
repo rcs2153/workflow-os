@@ -7264,6 +7264,144 @@ fn dogfood_multi_step_workflow_approval_grant_completes_all_steps() {
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
+fn operator_receipt_recovers_interruption_after_durable_decision_without_dispatch() {
+    let state = TestProject::new("operator-receipt-partial");
+    let project = dogfood_project_root();
+    let state_root = state.state_root();
+    let invoke = |args: &[&str]| workflow_os_with_paths(&project, &state_root, args);
+    let waiting = invoke(&["--mock-all-local-skills", "run", "dg/operator-receipt"]);
+    assert!(waiting.status.success(), "{}", stderr(&waiting));
+    let run_name = run_id(&waiting);
+    let copy_approval = approval_id(&waiting);
+    let scope = format!(
+        "operator-receipt-v1 {} {} {}",
+        "a".repeat(64),
+        "b".repeat(64),
+        "c".repeat(64)
+    );
+    let proof = invoke(&[
+        "dogfood",
+        "approval-presentation",
+        "persist",
+        "--run-id",
+        &run_name,
+        "--approval-id",
+        &copy_approval,
+        "--phase",
+        "operator-receipt",
+        "--work-summary",
+        "Synthetic post-decision interruption",
+        "--approved-scope",
+        &scope,
+        "--strict-non-goals",
+        "No native copy or boot",
+        "--expected-touched-surfaces",
+        "Disposable local event state",
+        "--validation-required",
+        "Verify partial run projection",
+        "--why-now",
+        "Exercise restart between event appends",
+    ]);
+    assert!(proof.status.success(), "{}", stderr(&proof));
+    let approved = invoke(&[
+        "--mock-all-local-skills",
+        "dogfood",
+        "approval-presentation",
+        "approve",
+        "--run-id",
+        &run_name,
+        "--approval-id",
+        &copy_approval,
+        "--presentation-id",
+        &presentation_id(&proof),
+    ]);
+    assert!(approved.status.success(), "{}", stderr(&approved));
+    assert!(stdout(&approved).contains("waiting_for_operator_receipt"));
+
+    let backend = LocalStateBackend::new(&state_root).expect("fixture backend");
+    let id = WorkflowRunId::new(&run_name).expect("fixture run ID");
+    let pending = backend.rehydrate_run(&id).expect("pending receipt run");
+    let wait = pending
+        .snapshot
+        .approval_requests
+        .last()
+        .expect("receipt request");
+    assert_eq!(
+        wait.step_id.as_ref().map(workflow_core::StepId::as_str),
+        Some("operator-receipt")
+    );
+    assert!(wait.decision.is_none());
+    // Model a process that durably appended its decision and stopped before
+    // writing RunResumed. Use the real event API, never edit state files.
+    let mut partial_event = pending.events.last().expect("last event").clone();
+    let now = workflow_core::Timestamp::now_utc();
+    let actor =
+        workflow_core::ActorId::new("user/dogfood-operator-receipt").expect("fixture actor");
+    let correlation = workflow_core::CorrelationId::generate();
+    partial_event.sequence_number = partial_event.sequence_number.next();
+    partial_event.event_id = workflow_core::EventId::generate();
+    partial_event.timestamp = now;
+    partial_event.actor = Some(actor.clone());
+    partial_event.correlation_id = Some(correlation.clone());
+    partial_event.idempotency_key = None;
+    partial_event.kind = WorkflowRunEventKind::ApprovalGranted(workflow_core::ApprovalDecision {
+        approval_id: wait.approval_id.clone(),
+        actor,
+        decided_at: now,
+        decision: workflow_core::ApprovalDecisionKind::Granted,
+        reason: format!("operator receipt verified for this run: {}", "d".repeat(64)),
+        correlation_id: correlation,
+        proof_marker: None,
+    });
+    backend
+        .append_event(&partial_event)
+        .expect("commit only the decision");
+    let before = backend.read_events(&id).expect("partial stream");
+    for args in [
+        vec!["--json", "next-action", &run_name],
+        vec!["--json", "status", &run_name],
+        vec![
+            "--json",
+            "--mock-all-local-skills",
+            "run",
+            "dg/operator-receipt",
+            "--run-id",
+            &run_name,
+        ],
+    ] {
+        let result = invoke(&args);
+        assert!(result.status.success(), "{}", stderr(&result));
+        let json: serde_json::Value =
+            serde_json::from_slice(&result.stdout).expect("valid reconciliation JSON");
+        assert_eq!(json["run_id"], run_name);
+        assert_eq!(json["status"], "operator_receipt_reconciliation_required");
+        assert_eq!(json["terminal"], false);
+        assert_eq!(json["copy_replay_allowed"], false);
+        assert_eq!(json["blocks_other_work"], false);
+        assert_eq!(json["boot_authorized"], false);
+        assert!(json["submit_args"].is_null());
+        assert!(json.get("approval_id").is_none());
+    }
+    let other = invoke(&["--mock-all-local-skills", "run", "dg/review"]);
+    assert!(other.status.success(), "{}", stderr(&other));
+    let other_done = invoke(&[
+        "--mock-all-local-skills",
+        "approve",
+        &run_id(&other),
+        &approval_id(&other),
+        "--reason",
+        "Synthetic unrelated review",
+    ]);
+    assert!(other_done.status.success(), "{}", stderr(&other_done));
+    assert!(stdout(&other_done).contains("status: Completed"));
+    assert_eq!(
+        backend.read_events(&id).expect("unchanged partial stream"),
+        before
+    );
+}
+
+#[test]
 fn dogfood_approval_presentation_approval_projects_proof_marker_in_inspect() {
     let state = TestProject::new("dogfood-proof-marker-inspect");
     let project_dir = dogfood_project_root();
