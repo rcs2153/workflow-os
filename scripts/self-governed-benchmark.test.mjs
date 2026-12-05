@@ -747,6 +747,91 @@ test("approve requires explicit reason", () => {
   assert.match(result.stderr, /approve requires --reason/);
 });
 
+test("operator receipt survives restart, does not block other runs, and is consumed once", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "workflow-os-operator-receipt-"));
+  const id = "operator-receipt-fixture";
+  const base = ["--project-dir", join(repoRoot, "dogfood", "workflow-os-self-governance"),
+    "--state-dir", dir, "--json", "--mock-all-local-skills"];
+  const cli = (...args) => spawnSync(join(repoRoot, "target", "debug", "workflow-os"), [...base, ...args],
+    { cwd: repoRoot, encoding: "utf8" });
+  const ok = (r) => {
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  const prep = (runId, step, scope) => cli("dogfood", "approval-presentation", "persist",
+    "--run-id", runId, "--approval-id", `approval/${runId}/${step}`,
+    "--phase", step, "--work-summary", "Synthetic local evidence test only.",
+    "--approved-scope", scope, "--strict-non-goals", "No copy or boot.",
+    "--expected-touched-surfaces", "Synthetic local state.",
+    "--validation-required", "Inspect exact receipt binding.", "--why-now", "Verify receipt wait continuity.");
+  const approve = (runId, step, presentation) => cli("dogfood", "approval-presentation", "approve",
+    "--run-id", runId, "--approval-id", `approval/${runId}/${step}`,
+    "--presentation-id", presentation, "--max-presentation-age-ms", "86400000");
+  const manifest = "a".repeat(64), receipt = "b".repeat(64), helper = "c".repeat(64);
+  const report = { run_id: id, manifest, receipt, helper_sha256: helper, verified_artifacts: 7,
+    stage: "/private/tmp/wos-bootstrap.synthetic", device: 1, inode: 2,
+    helper: "/private/tmp/wos-offline-entry.synthetic/preimport_offline.py",
+    helper_device: 1, helper_inode: 3,
+    activation_allowed: false, transport_connected: false, handoff_granted: false };
+  const file = join(dir, "operator.json");
+  const submit = (input) => {
+    writeFileSync(file, JSON.stringify(input));
+    return cli("dogfood", "operator-receipt", "submit", "--run-id", id, "--receipt-file", file);
+  };
+  try {
+    assert.equal(ok(cli("run", "dg/operator-receipt", "--run-id", id)).status, "WaitingForApproval");
+    assert.match(cli("approve", id, `approval/${id}/copy-authorized`).stderr, /specialized_path_required/);
+    const proof = ok(prep(id, "copy-authorized", `operator-receipt-v1 ${manifest} ${receipt} ${helper}`));
+    const approved = ok(approve(id, "copy-authorized", proof.presentation_id));
+    assert.equal(approved.status, "waiting_for_operator_receipt");
+    // All CLI calls are new processes; neither rewind nor reconstruct from chat.
+    assert.deepEqual(ok(cli("next-action", id)), approved);
+    assert.deepEqual(ok(cli("status", id)), approved);
+    assert.deepEqual(ok(cli("run", "dg/operator-receipt", "--run-id", id)), approved);
+    assert.equal(approved.copy_replay_allowed, false);
+    assert.equal(approved.blocks_other_work, false);
+    assert.equal(approved.terminal, false);
+    assert.equal(approved.boot_authorized, false);
+    const pending = runHelper(["phase-close", id, "--phase", "operator-receipt", "--state-dir", dir, "--no-build"]);
+    assert.equal(pending.status, 3, pending.stderr);
+    assert.match(pending.stdout, /phase_closed: false[\s\S]*blocks_other_work: false/);
+    assert.doesNotMatch(pending.stdout, /governed_phase_close_summary: true/);
+
+    const before = cli("inspect", id).stdout;
+    assert.match(cli("approve", id, `approval/${id}/operator-receipt`).stderr, /specialized_path_required/);
+    assert.match(approve(id, "operator-receipt", proof.presentation_id).stderr, /specialized_path_required/);
+    assert.match(prep(id, "operator-receipt", "Unrelated proof.").stderr, /specialized_path_required/);
+    for (const wrong of [{ ...report, receipt: "d".repeat(64) }, { ...report, run_id: "another-run" },
+      { ...report, activation_allowed: true }, { ...report, transport_connected: true }]) {
+      assert.match(submit(wrong).stderr, /dogfood\.operator_receipt\.invalid/);
+    }
+    assert.equal(cli("inspect", id).stdout, before);
+    const unrelated = "unrelated-review-fixture";
+    const other = ok(cli("run", "dg/review", "--run-id", unrelated));
+    assert.equal(other.status, "WaitingForApproval");
+    assert.equal(ok(cli("approve", unrelated, `approval/${unrelated}/review-scope-approved`)).status, "Completed");
+    assert.equal(ok(cli("status", id)).status, "waiting_for_operator_receipt");
+
+    assert.deepEqual(
+      (({ status, run_id, boot_authorized, already_recorded }) =>
+        ({ status, run_id, boot_authorized, already_recorded }))(ok(submit(report))),
+      { status: "completed", run_id: id, boot_authorized: false, already_recorded: false },
+    );
+    const after = cli("inspect", id).stdout;
+    assert.equal(ok(submit(report)).already_recorded, true);
+    assert.match(submit({ ...report, inode: 4 }).stderr, /dogfood\.operator_receipt\.invalid/);
+    assert.equal(cli("inspect", id).stdout, after);
+    const events = JSON.parse(after).events;
+    assert.equal(events.filter((event) => event.kind === "RunCompleted").length, 1);
+    assert.equal(events.filter((event) => event.kind === "ApprovalGranted").length, 2);
+    const closed = runHelper(["phase-close", id, "--phase", "operator-receipt", "--state-dir", dir, "--no-build"]);
+    assert.equal(closed.status, 0, closed.stderr);
+    assert.match(closed.stdout, /governed_phase_close_summary: true/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("status dry-run builds expected dogfood command shape", () => {
   const parsed = parseArgs([
     "status",

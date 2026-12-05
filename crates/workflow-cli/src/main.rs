@@ -1,6 +1,7 @@
 #![deny(unsafe_code)]
 #![doc = "Command-line interface for Workflow OS v0."]
 
+mod dogfood_operator_receipt;
 mod fixture_authority_cli;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -263,6 +264,10 @@ fn run(args: &[String]) -> Result<(), WorkflowOsError> {
         Command::DogfoodApprovalPresentationApprove { .. } => {
             dogfood_approval_presentation_approve_command(&invocation)
         }
+        Command::DogfoodOperatorReceiptSubmit {
+            run_id,
+            receipt_file,
+        } => dogfood_operator_receipt::submit(&invocation, run_id, receipt_file),
         Command::Version => {
             version_command(&invocation);
             Ok(())
@@ -419,6 +424,9 @@ fn approve_command_dispatch(invocation: &Invocation) -> Result<(), WorkflowOsErr
     }
     let backend = local_backend(invocation)?;
     let waiting_run = backend.rehydrate_run(&run_id_value)?;
+    if dogfood_operator_receipt::is_run(&waiting_run) {
+        return Err(dogfood_operator_receipt::approval_requires_specialized_path());
+    }
     if is_first_run_artifact_run(&backend, &waiting_run)? {
         return decide_first_run_artifact_approval(
             invocation,
@@ -995,6 +1003,11 @@ fn dogfood_approval_presentation_persist_command(
                 "dogfood approval presentation approval request was not found",
             )
         })?;
+    if dogfood_operator_receipt::is_run(&run)
+        && !dogfood_operator_receipt::is_step(approval, dogfood_operator_receipt::COPY_STEP)
+    {
+        return Err(dogfood_operator_receipt::approval_requires_specialized_path());
+    }
     let requested_action = format!("approve governed {phase} phase");
     let strict_non_goals = vec![strict_non_goals.clone()];
     let expected_touched_surfaces = vec![expected_touched_surfaces.clone()];
@@ -1049,6 +1062,9 @@ fn dogfood_approval_presentation_persist_command(
         redaction: RedactionMetadata::empty(),
         sensitivity,
     })?;
+    if dogfood_operator_receipt::is_run(&run) {
+        dogfood_operator_receipt::check_copy_presentation(&record)?;
+    }
     backend.write_approval_presentation_record(&record)?;
     print_dogfood_approval_presentation_persisted(invocation, &record);
     Ok(())
@@ -1420,6 +1436,11 @@ fn run_command(
         side_effect_lifecycle_events: Vec::new(),
     };
     let run = executor.execute(&request)?;
+    if dogfood_operator_receipt::is_waiting(&run)
+        || dogfood_operator_receipt::needs_reconciliation(&run)
+    {
+        return dogfood_operator_receipt::print_wait(invocation, &backend, &run);
+    }
     print_run_summary(invocation, &run);
     if run.snapshot.status == WorkflowRunStatus::Failed {
         return Err(WorkflowOsError::new(
@@ -2915,6 +2936,12 @@ fn status_from_backend<B: StateBackend>(
     provider_fixture: bool,
 ) -> Result<(), WorkflowOsError> {
     let run = backend.rehydrate_run(run_id)?;
+    if !provider_fixture
+        && (dogfood_operator_receipt::is_waiting(&run)
+            || dogfood_operator_receipt::needs_reconciliation(&run))
+    {
+        return dogfood_operator_receipt::print_wait(invocation, backend, &run);
+    }
     if invocation.json {
         if provider_fixture {
             println!("{}", github_repository_metadata_run_json(&run, None));
@@ -2970,6 +2997,12 @@ where
     S: ImmutableRunBundleStore,
 {
     let run = backend.rehydrate_run(run_id)?;
+    if !provider_fixture
+        && (dogfood_operator_receipt::is_waiting(&run)
+            || dogfood_operator_receipt::needs_reconciliation(&run))
+    {
+        return dogfood_operator_receipt::print_wait(invocation, backend, &run);
+    }
     if run.snapshot.status == WorkflowRunStatus::WaitingForApproval {
         return print_waiting_approval_next_action(invocation, backend, &run, provider_fixture);
     }
@@ -3498,6 +3531,21 @@ fn dogfood_approval_presentation_approve_command(
         ));
     }
     let backend = local_backend(invocation)?;
+    let run_id_typed = WorkflowRunId::new(run_id)?;
+    let before = backend.rehydrate_run(&run_id_typed)?;
+    if dogfood_operator_receipt::is_run(&before) {
+        let copy = before.snapshot.approval_requests.iter().any(|request| {
+            request.approval_id == *approval_id
+                && dogfood_operator_receipt::is_step(request, dogfood_operator_receipt::COPY_STEP)
+        });
+        if !copy {
+            return Err(dogfood_operator_receipt::approval_requires_specialized_path());
+        }
+        let presentation = backend
+            .read_approval_presentation_record(&ApprovalPresentationId::new(presentation_id)?)?
+            .ok_or_else(dogfood_operator_receipt::approval_requires_specialized_path)?;
+        dogfood_operator_receipt::check_copy_presentation(&presentation)?;
+    }
     let registry = local_registry(invocation)?;
     let executor = LocalExecutor::new(&backend, &registry);
     let decision = if *deny {
@@ -3507,7 +3555,7 @@ fn dogfood_approval_presentation_approve_command(
     };
     let approval = LocalApprovalDecisionRequest {
         project_root: invocation.project_dir.clone(),
-        run_id: WorkflowRunId::new(run_id)?,
+        run_id: run_id_typed,
         approval_id: approval_id.to_owned(),
         decision,
         actor: ActorId::new(actor.as_deref().unwrap_or("user/local-approver"))?,
@@ -3525,6 +3573,9 @@ fn dogfood_approval_presentation_approve_command(
         max_presentation_age: max_presentation_age_ms.map(Duration::from_millis),
     };
     let run = executor.decide_approval_with_presentation(request)?;
+    if dogfood_operator_receipt::is_waiting(&run) {
+        return dogfood_operator_receipt::print_wait(invocation, &backend, &run);
+    }
     print_approval_summary(invocation, &run, decision);
     Ok(())
 }
@@ -13226,6 +13277,10 @@ enum Command {
         request: PathBuf,
     },
     ProviderFixtureAuthority(fixture_authority_cli::FixtureAuthorityCommand),
+    DogfoodOperatorReceiptSubmit {
+        run_id: String,
+        receipt_file: PathBuf,
+    },
     DogfoodApprovalPresentationPersist {
         run_id: String,
         approval_id: String,
@@ -13561,6 +13616,13 @@ fn parse_dogfood_command(args: &[String]) -> Result<Command, WorkflowOsError> {
         args.get(2).map(String::as_str),
         args.get(3).map(String::as_str),
     ) {
+        (Some("operator-receipt"), Some("submit"), _) => {
+            validate_command_options(args, 3, &["--run-id", "--receipt-file"], &[])?;
+            Ok(Command::DogfoodOperatorReceiptSubmit {
+                run_id: required_flag_value(args, "--run-id")?,
+                receipt_file: PathBuf::from(required_flag_value(args, "--receipt-file")?),
+            })
+        }
         (Some("approval-presentation"), Some("persist"), _) => {
             Ok(Command::DogfoodApprovalPresentationPersist {
                 run_id: flag_value(args, "--run-id")

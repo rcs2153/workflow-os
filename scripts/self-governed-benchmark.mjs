@@ -30,6 +30,7 @@ const commandSpecs = {
   status: "show status for a run",
   inspect: "inspect event history for a run",
   approve: "grant an explicit approval checkpoint",
+  "submit-receipt": "verify the operator receipt and continue its exact dogfood run",
   prompt: "print the agent setup prompt",
 };
 
@@ -48,6 +49,11 @@ const phaseWorkflowSpecs = {
     workflowId: "dg/implement",
     approvalReason: "approved-implementation-phase",
     description: "accepted implementation phase",
+  },
+  "operator-receipt": {
+    workflowId: "dg/operator-receipt",
+    approvalReason: "approved-copy-only-handoff",
+    description: "external copy receipt wait; no native operation",
   },
   review: {
     workflowId: "dg/review",
@@ -98,6 +104,9 @@ const specFieldPhaseApprovalNonScope =
   "hidden approvals, automatic approvals, runtime approval semantic changes, repo/git/PR automation, local command execution by the kernel, report artifacts, persistence, schema changes outside the explicitly approved spec-field scope, side-effect modeling, writes, or release posture changes";
 
 export function phaseApprovalNonScope(phaseName) {
+  if (phaseName === "operator-receipt") {
+    return "repeat copy, administrator access by the kernel, VM boot, transport, provider calls, or other work";
+  }
   return phaseName === "spec-field-operationalization"
     ? specFieldPhaseApprovalNonScope
     : defaultPhaseApprovalNonScope;
@@ -251,6 +260,10 @@ export function buildWorkflowCommand(parsed, workflowOsBin = workflowOsPath()) {
     case "inspect":
       requirePositionals(positionals, 1, "inspect requires <run-id>");
       return [...base, "inspect", positionals[0]];
+    case "submit-receipt":
+      requirePositionals(positionals, 2, "submit-receipt requires <run-id> <receipt-file>");
+      return [...base, "--mock-all-local-skills", "dogfood", "operator-receipt", "submit",
+        "--run-id", positionals[0], "--receipt-file", positionals[1]];
     case "approve":
       requirePositionals(positionals, 2, "approve requires <run-id> <approval-id>");
       if (!options.reason) {
@@ -410,6 +423,7 @@ function runParsed(parsed) {
     case "status":
     case "inspect":
     case "approve":
+    case "submit-receipt":
       return runWorkflowCommand(parsed);
     case "phase-start":
       return runPhaseStart(parsed);
@@ -453,6 +467,10 @@ function runPhaseStart(parsed) {
   if (!options.dryRun) {
     assertMaterialWorkContext(workContext);
   }
+  if (options.phase === "operator-receipt" &&
+      !/^operator-receipt-v1(?: [a-f0-9]{64}){3}$/.test(workContext.approvedScope ?? "")) {
+    throw helperError(helperErrors.usage, "operator-receipt requires --approved-scope 'operator-receipt-v1 <manifest> <receipt> <helper>'");
+  }
   const liveMaterialPhase = !options.dryRun;
   const bin = ensureWorkflowOsBinary(options, {
     requireCurrentCheckoutBuild: liveMaterialPhase,
@@ -487,6 +505,12 @@ function runPhaseStart(parsed) {
   runCapturedCommand("validation", validateCommand);
   const runOutput = runCapturedCommand("phase_start", runCommand);
   const summary = parseRunSummary(runOutput.stdout);
+  if (options.phase === "operator-receipt" && summary.runId && !summary.approvalId) {
+    console.log("governed_phase_started: false");
+    console.log("approval_required: false");
+    console.log("next_action: use the existing run status; do not repeat the operator copy");
+    return 0;
+  }
   console.log("governed_phase_started: true");
   console.log(`phase: ${options.phase}`);
   console.log(`workflow_id: ${phase.workflowId}`);
@@ -702,8 +726,23 @@ function runPhaseClose(parsed) {
   }
 
   const statusOutput = runCapturedCommand("status", statusCommand, { printOutput: false });
-  const inspectOutput = runCapturedCommand("inspect", inspectCommand, { printOutput: false });
   const status = parseJsonOutput(statusOutput.stdout, "status");
+  if (status.workflow_id === "dg/operator-receipt" && status.terminal !== true) {
+    console.log("governed_phase_close_summary: false");
+    console.log("phase_closed: false");
+    console.log("blocks_other_work: false");
+    console.log(`status: ${status.status}`);
+    if (status.mode === "operator_receipt_wait") {
+      console.log(`expected_manifest: ${status.expected_manifest}`);
+      console.log(`expected_receipt: ${status.expected_receipt}`);
+      console.log(`expected_helper_sha256: ${status.expected_helper_sha256}`);
+      console.log(`next_action: ${status.next_action}`);
+    } else {
+      console.log("next_action: inspect next-action for the pending copy approval");
+    }
+    return 3;
+  }
+  const inspectOutput = runCapturedCommand("inspect", inspectCommand, { printOutput: false });
   const inspection = parseJsonOutput(inspectOutput.stdout, "inspect");
   const eventCounts = countEventsByKind(inspection.events ?? []);
   const presentationProof = discoverApprovalPresentationProof(options, runId, inspection);
