@@ -1,7 +1,8 @@
 # Workflow OS User Guide
 
-These guides cover the current Workflow OS `0.4.0-preview.1` preparation
-identity on `main`. Workflow OS is an open-source, local-first
+These guides cover the published Workflow OS
+[`0.4.0-preview.1` developer prerelease](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.1) and the source on
+`main`. Workflow OS is an open-source, local-first
 continuity-of-authority kernel for agentic work. It binds procedure authority,
 invocation authority, and execution truth so an authorized replacement can
 recover what remains permissible without reconstructing it from chat. This is available through
@@ -32,7 +33,7 @@ with current behavior.
 
 ## Start Here
 
-1. [Root quickstart](../../README.md): build the CLI and govern an existing
+1. [Root quickstart](../../README.md): install or build the CLI and govern an existing
    repository.
 2. [Current Product Contract](current-product-contract.md): exact implemented
    and unavailable behavior.

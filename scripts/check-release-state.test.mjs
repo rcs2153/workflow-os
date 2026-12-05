@@ -38,7 +38,7 @@ test("source URLs, Actions output, and incomplete uploads cannot stand in for re
   const input = publicDownloadsFixture();
   input.release.tarball_url = "https://api.github.com/repos/rcs2153/workflow-os/tarball/example";
   input.release.assets = [];
-  assert.throws(() => validatePublicReleaseDownloads(input), /asset .*missing/);
+  assert.throws(() => validatePublicReleaseDownloads(input), /exactly two native archives/);
   const incomplete = publicDownloadsFixture();
   incomplete.release.assets[0].state = "starter";
   assert.throws(() => validatePublicReleaseDownloads(incomplete), /asset .*incomplete/);
@@ -74,7 +74,8 @@ test("product docs reject categorical capability drift and unsupported native-do
     path,
     await readFile(new URL(`../${path}`, import.meta.url), "utf8"),
   ])));
-  assert.doesNotThrow(() => validateProductSurface(docs));
+  const state = JSON.parse(await readFile(new URL("../docs/release/0.4.0-preview.1_RELEASE_STATE.json", import.meta.url), "utf8"));
+  assert.doesNotThrow(() => validateProductSurface(docs, state));
   const stale = new Map(docs);
   stale.set("AGENTS.md", `${docs.get("AGENTS.md")}\n- hosted/distributed runtime;\n`);
   assert.throws(() => validateProductSurface(stale), /categorically excludes/);
@@ -82,12 +83,19 @@ test("product docs reject categorical capability drift and unsupported native-do
   const path = "docs/user-guide/current-product-contract.md";
   broadened.set(path, docs.get(path).replace("single-tenant no-write alpha", "production multi-tenant runtime"));
   assert.throws(() => validateProductSurface(broadened), /bounded product capability summary/);
-  const unavailable = new Map(docs);
-  unavailable.set("README.md", docs.get("README.md").replace(
-    /GitHub-generated source archives only\. The published previews have\s+no attached native binaries or checksum files\./,
-    "Published preview archives and checksums are available.",
+  assert.throws(() => validateProductSurface(docs), /requires a dated observation/);
+  const wrongTag = structuredClone(state);
+  wrongTag.public_download_evidence.tag_commit = "0".repeat(40);
+  assert.throws(() => validateProductSurface(docs, wrongTag), /resolved tag must match/);
+  const wrongAsset = structuredClone(state);
+  wrongAsset.public_download_evidence.release.assets[0].digest = "sha256:" + "0".repeat(64);
+  assert.throws(() => validateProductSurface(docs, wrongAsset), /does not match the candidate/);
+  const missingLink = new Map(docs);
+  missingLink.set("README.md", docs.get("README.md").replaceAll(
+    "https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.1",
+    "https://github.com/rcs2153/workflow-os/releases",
   ));
-  assert.throws(() => validateProductSurface(unavailable), /source-only release downloads/);
+  assert.throws(() => validateProductSurface(missingLink, state), /link the native downloads/);
 });
 
 function fixture() {

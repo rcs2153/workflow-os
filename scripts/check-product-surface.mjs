@@ -1,3 +1,5 @@
+import { validateRecordedPublicDownloads } from "./check-release-state.mjs";
+
 const boundary = [
   "The strongest supported path is local governed execution with durable evidence and WorkReports.",
   "The hosted API/worker is a single-tenant no-write alpha, not production hosting.",
@@ -11,7 +13,7 @@ export const productBoundaryPaths = [
   "docs/user-guide/current-product-contract.md",
 ];
 
-export function validateProductSurface(documents) {
+export function validateProductSurface(documents, releaseState) {
   for (const path of productBoundaryPaths) {
     const content = documents.get(path) ?? "";
     if (!content.replaceAll("\r\n", "\n").includes(boundary)) {
@@ -22,8 +24,15 @@ export function validateProductSurface(documents) {
     }
   }
   const readme = documents.get("README.md");
-  if (!/GitHub-generated source archives only\. The published previews have\s+no attached native binaries or checksum files\./.test(readme) ||
-      /Published preview archives and checksums are available/i.test(readme)) {
+  const claimsNative = /Published preview archives and checksums are available/i.test(readme);
+  if (claimsNative || releaseState?.public_download_evidence !== undefined) {
+    validateRecordedPublicDownloads(releaseState);
+    if (!claimsNative || !readme.includes(
+      `https://github.com/rcs2153/workflow-os/releases/tag/v${releaseState.version}`,
+    )) {
+      throw new Error("README.md must link the native downloads to the verified prerelease");
+    }
+  } else if (!/GitHub-generated source archives only\. The published previews have\s+no attached native binaries or checksum files\./.test(readme)) {
     throw new Error("README.md must disclose the currently verified source-only release downloads");
   }
   if (!readme.includes("docs/release/RELEASE_PROCESS.md#public-download-evidence")) {

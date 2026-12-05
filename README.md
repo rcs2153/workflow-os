@@ -55,7 +55,7 @@ not the product category by themselves.
 | Status | What it means |
 | --- | --- |
 | Demonstrated | In an evaluator-built Codex-to-LangGraph handoff, the second harness resumed without transcript authority, denial and authority drift stopped the bounded effect, and a reviewer reconstructed the outcome. The setup used synthetic identities and a simulated ambiguous target. |
-| Current preview scope | Local repo onboarding, governed workflows and approvals, durable state, local validation and WorkReports, and explicit recovery and replay. The [`0.4.0-preview.1` release](docs/release/0.4.0-preview.1_RELEASE_SCOPE_DECISION.md) is in preparation, not published. |
+| Current preview scope | Local repo onboarding, governed workflows and approvals, durable state, local validation and WorkReports, and explicit recovery and replay. [`0.4.0-preview.1`](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.1) is a public developer prerelease. |
 | Next bounded proof | [Codex to Claude Desktop](ROADMAP.md#cross-harness-exit-criteria), as distinct authenticated principals, with one authorized disposable effect and reconciliation after interruption without resending. Not yet accepted. |
 | Not shipped | Plug-and-play cross-harness interoperability, cross-domain delegation or federation, production hosting, general provider writes, or production nested harnesses. |
 
@@ -200,9 +200,25 @@ The distinction is deliberate:
   quietly while preserving an inspectable governance and evidence-reference
   trail.
 
-## Build And Try It
+## Install And Try It
 
-### Prerequisites
+Published preview archives and checksums are available on the
+[GitHub prerelease](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.1) for macOS arm64 and Linux x86-64 musl.
+Download the archive and its matching `.sha256` file, verify the checksum,
+and follow the extracted README. The native binaries need neither Rust nor
+Node.js. The older `0.2.0-preview.1` and `0.3.0-preview.1` releases have
+only GitHub-generated source archives.
+
+With the default archive installation:
+
+```sh
+export WORKFLOW_OS="$HOME/.local/bin/workflow-os"
+"$WORKFLOW_OS" --version
+```
+
+See the [download verification policy](docs/release/RELEASE_PROCESS.md#public-download-evidence).
+
+### Build From Source
 
 - Rust stable
 - Node.js 20 for repository checks and SDK development
@@ -215,12 +231,6 @@ cd workflow-os
 cargo build --release -p workflow-cli --bin workflow-os
 export WORKFLOW_OS="$PWD/target/release/workflow-os"
 ```
-
-[GitHub Releases](https://github.com/rcs2153/workflow-os/releases) currently
-provides GitHub-generated source archives only. The published previews have
-no attached native binaries or checksum files. Build the CLI from source;
-the current source tree may be newer than the latest published preview.
-See the [download verification policy](docs/release/RELEASE_PROCESS.md#public-download-evidence).
 
 From a repository you want to govern:
 
