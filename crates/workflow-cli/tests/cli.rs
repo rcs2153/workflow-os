@@ -7322,6 +7322,7 @@ fn operator_receipt_recovers_interruption_after_durable_decision_without_dispatc
     let backend = LocalStateBackend::new(&state_root).expect("fixture backend");
     let id = WorkflowRunId::new(&run_name).expect("fixture run ID");
     let pending = backend.rehydrate_run(&id).expect("pending receipt run");
+    assert_operator_receipt_copy_grant_interruption(&project, &backend, &pending);
     let wait = pending
         .snapshot
         .approval_requests
@@ -7397,6 +7398,94 @@ fn operator_receipt_recovers_interruption_after_durable_decision_without_dispatc
     assert!(stdout(&other_done).contains("status: Completed"));
     assert_eq!(
         backend.read_events(&id).expect("unchanged partial stream"),
+        before
+    );
+}
+
+fn assert_operator_receipt_copy_grant_interruption(
+    project: &Path,
+    source: &LocalStateBackend,
+    pending: &workflow_core::WorkflowRun,
+) {
+    let fixture = TestProject::new("operator-receipt-partial-copy-grant");
+    let state = fixture.state_root();
+    let backend = LocalStateBackend::new(&state).expect("fixture backend");
+    let id = &pending.snapshot.identity.run_id;
+    let run_id = id.as_str();
+    // Replay only the authentic prefix ending at the recorded copy grant.
+    for event in &pending.events {
+        backend
+            .append_event(event)
+            .expect("replay authentic prefix");
+        if let WorkflowRunEventKind::ApprovalGranted(decision) = &event.kind {
+            let marker = decision.proof_marker.as_ref().expect("copy approval proof");
+            let proof = source
+                .read_approval_presentation_record(marker.presentation_id())
+                .expect("read copy presentation")
+                .expect("copy presentation exists");
+            backend
+                .write_approval_presentation_record(&proof)
+                .expect("copy authentic presentation");
+            break;
+        }
+    }
+    let before = backend.read_events(id).expect("partial events");
+    assert!(matches!(
+        before.last().map(|event| &event.kind),
+        Some(WorkflowRunEventKind::ApprovalGranted(_))
+    ));
+    for args in [
+        vec!["--json", "next-action", run_id],
+        vec!["--json", "status", run_id],
+        vec!["--json", "run", "dg/operator-receipt", "--run-id", run_id],
+    ] {
+        let result = workflow_os_with_paths(project, &state, &args);
+        assert!(result.status.success(), "{}", stderr(&result));
+        let json: serde_json::Value =
+            serde_json::from_slice(&result.stdout).expect("reconciliation JSON");
+        assert_eq!(json["status"], "operator_receipt_reconciliation_required");
+        assert_eq!(json["terminal"], false);
+        assert_eq!(json["blocks_other_work"], false);
+        assert_eq!(json["copy_replay_allowed"], false);
+        assert_eq!(json["boot_authorized"], false);
+        assert!(json["submit_args"].is_null());
+        assert!(json.get("approval_id").is_none());
+        assert!(json["next_action"]
+            .as_str()
+            .expect("next-action message")
+            .contains("receipt wait did not open"));
+    }
+    let receipt = fixture.path().join("receipt.json");
+    fs::write(
+        &receipt,
+        serde_json::json!({
+            "run_id": run_id, "manifest": "a".repeat(64), "receipt": "b".repeat(64),
+            "helper_sha256": "c".repeat(64), "verified_artifacts": 7,
+            "stage": "/private/tmp/wos-bootstrap.synthetic", "device": 1, "inode": 2,
+            "helper": "/private/tmp/wos-offline-entry.synthetic/preimport_offline.py",
+            "helper_device": 1, "helper_inode": 3,
+            "activation_allowed": false, "transport_connected": false, "handoff_granted": false
+        })
+        .to_string(),
+    )
+    .expect("write matching fixture receipt");
+    let submit = workflow_os_with_paths(
+        project,
+        &state,
+        &[
+            "dogfood",
+            "operator-receipt",
+            "submit",
+            "--run-id",
+            run_id,
+            "--receipt-file",
+            receipt.to_str().expect("fixture receipt path"),
+        ],
+    );
+    assert!(!submit.status.success());
+    assert!(stderr(&submit).contains("dogfood.operator_receipt.invalid"));
+    assert_eq!(
+        backend.read_events(id).expect("unchanged partial events"),
         before
     );
 }

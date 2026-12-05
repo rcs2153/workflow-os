@@ -146,8 +146,10 @@ operator-reported stage identities, artifact count and inactive flags.
 A mismatch makes no transition. An exact retry after completion returns
 the original commitment without appending events. Interruption after the
 receipt decision but before terminal bookkeeping exposes reconciliation
-required, not permission to repeat the copy. This path trusts an
-attended local operator's report; it does not inspect protected files,
+required, not permission to repeat the copy. The same non-actionable result
+applies after the copy approval is recorded but before the receipt wait
+opens. Inspect the events; neither state accepts a receipt or reopens approval.
+This path trusts an attended local operator's report; it does not inspect protected files,
 attest OS identity, run host commands, or authorize boot. An older terminal
 run is not reopened or treated as proof of a copy.
 

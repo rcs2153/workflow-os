@@ -61,13 +61,20 @@ fn digest(value: &str) -> bool {
 }
 
 pub(super) fn needs_reconciliation(run: &WorkflowRun) -> bool {
-    is_run(run)
-        && !run.snapshot.status.is_terminal()
-        && run
-            .snapshot
-            .approval_requests
-            .iter()
-            .any(|request| is_step(request, WAIT_STEP) && request.decision.is_some())
+    if !is_run(run) || run.snapshot.status.is_terminal() {
+        return false;
+    }
+    let requests = &run.snapshot.approval_requests;
+    if let Some(wait) = requests.iter().find(|request| is_step(request, WAIT_STEP)) {
+        return wait.decision.is_some();
+    }
+    requests.iter().any(|request| {
+        is_step(request, COPY_STEP)
+            && request
+                .decision
+                .as_ref()
+                .is_some_and(|decision| decision.decision == ApprovalDecisionKind::Granted)
+    })
 }
 
 struct Expected<'a> {
@@ -138,7 +145,16 @@ pub(super) fn print_wait(
         "waiting_for_operator_receipt"
     };
     let next = if reconciling {
-        "Receipt decision is recorded but the run did not finish. Inspect its events; do not repeat the copy."
+        if run
+            .snapshot
+            .approval_requests
+            .iter()
+            .any(|r| is_step(r, WAIT_STEP))
+        {
+            "Receipt decision is recorded but the run did not finish. Inspect its events; do not repeat the copy."
+        } else {
+            "Copy approval is recorded but the receipt wait did not open. Inspect its events; do not repeat the copy."
+        }
     } else {
         "Await the operator's verified copy receipt; do not rerun the copy. Continue other authorized work."
     };
