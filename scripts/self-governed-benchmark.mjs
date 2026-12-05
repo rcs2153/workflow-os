@@ -28,6 +28,7 @@ const commandSpecs = {
   "phase-start": "validate and start the mapped governed phase workflow",
   "phase-close": "inspect and summarize a governed phase run",
   status: "show status for a run",
+  "next-action": "show the kernel's next-action projection for a run",
   inspect: "inspect event history for a run",
   approve: "grant an explicit approval checkpoint",
   "submit-receipt": "verify the operator receipt and continue its exact dogfood run",
@@ -257,6 +258,9 @@ export function buildWorkflowCommand(parsed, workflowOsBin = workflowOsPath()) {
     case "status":
       requirePositionals(positionals, 1, "status requires <run-id>");
       return [...base, "status", positionals[0]];
+    case "next-action":
+      requirePositionals(positionals, 1, "next-action requires <run-id>");
+      return [...base, "next-action", positionals[0]];
     case "inspect":
       requirePositionals(positionals, 1, "inspect requires <run-id>");
       return [...base, "inspect", positionals[0]];
@@ -421,6 +425,7 @@ function runParsed(parsed) {
     case "validate":
     case "start":
     case "status":
+    case "next-action":
     case "inspect":
     case "approve":
     case "submit-receipt":
@@ -940,6 +945,7 @@ function printCommands() {
   console.log("  npm run dogfood:benchmark -- phase-close <run-id> --phase implementation");
   console.log("  npm run dogfood:benchmark -- approve <run-id> <approval-id> --reason reviewed-governance-task");
   console.log("  npm run dogfood:benchmark -- inspect <run-id>");
+  console.log("  npm run dogfood:benchmark -- next-action <run-id> --state-dir <state-dir>");
   console.log();
   console.log("Phase types:");
   for (const [phase, spec] of Object.entries(phaseWorkflowSpecs)) {
