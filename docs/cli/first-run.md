@@ -77,10 +77,13 @@ This opt-in path:
 
 The command prints bounded run, approval, route, report, commitment, artifact,
 and inspection metadata. It does not print the report body by default.
-After completion, human-readable output points back to `workflow-os first-run`
-without `--write-report-artifact` to review workflow recommendations. Run it
-from the project directory. This does not start another run or activate a
-recommendation. The JSON result is unchanged.
+After completion, human-readable output offers two read-only commands.
+From the project directory, run
+`workflow-os first-run --recommendation first_run.repo_implementation` to
+review an example procedure directly, or `workflow-os first-run` without
+`--write-report-artifact` to see the full recommendation list. Neither
+command starts another run or activates a recommendation. The JSON result
+is unchanged.
 
 `--recommendation` is incompatible with `--write-report-artifact`.
 `--run-id` requires `--write-report-artifact`. Mock local skills are rejected

@@ -3296,6 +3296,7 @@ const FIRST_RUN_ARTIFACT_STEP_WORK_SUMMARY: &str =
 const FIRST_RUN_DEMO_WORKFLOW_ID: &str = "local/first-run-governance";
 const FIRST_RUN_DEMO_SKILL_ID: &str = "local/first-run-report";
 const FIRST_RUN_ARTIFACT_WORKFLOW_ID: &str = "local/first-run-report-artifact";
+const FIRST_RUN_REPO_IMPLEMENTATION_RECOMMENDATION_ID: &str = "first_run.repo_implementation";
 const FIRST_RUN_ARTIFACT_SKILL_ID: &str = "local/first-run-report-artifact";
 
 fn is_first_run_artifact_run(
@@ -4847,6 +4848,9 @@ fn print_first_run_artifact_result(
         println!(
             "inspect: workflow-os inspect {}",
             run.snapshot.identity.run_id
+        );
+        println!(
+            "review_example_recommendation: workflow-os first-run --recommendation {FIRST_RUN_REPO_IMPLEMENTATION_RECOMMENDATION_ID}"
         );
         println!("review_recommendations: workflow-os first-run");
         if verbose {
@@ -8980,7 +8984,7 @@ fn workflow_discovery_create_workflow_recommendations(
 ) -> Vec<WorkflowDiscoveryRecommendation> {
     vec![
         WorkflowDiscoveryRecommendation {
-            id: "first_run.repo_implementation",
+            id: FIRST_RUN_REPO_IMPLEMENTATION_RECOMMENDATION_ID,
             kind: WorkflowDiscoveryRecommendationKind::CreateWorkflow,
             target: WorkflowDiscoveryRecommendationTarget::project(),
             status: WorkflowDiscoveryRecommendationStatus::ReviewOnly,
