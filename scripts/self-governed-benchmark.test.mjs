@@ -784,6 +784,8 @@ test("operator receipt survives restart, does not block other runs, and is consu
     const proof = ok(prep(id, "copy-authorized", `operator-receipt-v1 ${manifest} ${receipt} ${helper}`));
     const approved = ok(approve(id, "copy-authorized", proof.presentation_id));
     assert.equal(approved.status, "waiting_for_operator_receipt");
+    assert.equal(approved.copy_presentation_id, proof.presentation_id);
+    assert.match(approved.required_evidence, /Final verification JSON/);
     // All CLI calls are new processes; neither rewind nor reconstruct from chat.
     assert.deepEqual(ok(cli("next-action", id)), approved);
     assert.deepEqual(ok(cli("status", id)), approved);
@@ -806,6 +808,25 @@ test("operator receipt survives restart, does not block other runs, and is consu
     assert.doesNotMatch(pending.stdout, /governed_phase_close_summary: true/);
 
     const before = cli("inspect", id).stdout;
+    for (const [input, status] of [
+      [{ manifest: "d".repeat(64), receipt }, "different_candidate"],
+      [{ manifest, receipt }, "current_manifest_incomplete_or_mismatched"],
+      [{ ...report, helper_sha256: "e".repeat(64) }, "current_manifest_incomplete_or_mismatched"],
+      [report, "matches_pending_binding"],
+    ]) {
+      writeFileSync(file, JSON.stringify(input));
+      const comparison = runHelper(["check-receipt", id, file, "--state-dir", dir, "--no-build"]);
+      assert.equal(comparison.status, 0, comparison.stderr);
+      const result = JSON.parse(comparison.stdout.trim().split("\n").at(-1));
+      assert.equal(result.status, status);
+      assert.equal(result.observed_manifest, input.manifest);
+      assert.equal(result.expected_manifest, manifest);
+      assert.equal(result.copy_presentation_id, proof.presentation_id);
+      assert.equal(result.copy_replay_allowed, false);
+      assert.equal(result.receipt_consumed, false);
+      assert.equal(result.boot_authorized, false);
+    }
+    assert.equal(cli("inspect", id).stdout, before);
     assert.match(cli("approve", id, `approval/${id}/operator-receipt`).stderr, /specialized_path_required/);
     assert.match(approve(id, "operator-receipt", proof.presentation_id).stderr, /specialized_path_required/);
     assert.match(prep(id, "operator-receipt", "Unrelated proof.").stderr, /specialized_path_required/);

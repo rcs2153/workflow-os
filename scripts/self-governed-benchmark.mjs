@@ -32,6 +32,7 @@ const commandSpecs = {
   inspect: "inspect event history for a run",
   approve: "grant an explicit approval checkpoint",
   "submit-receipt": "verify the operator receipt and continue its exact dogfood run",
+  "check-receipt": "compare operator evidence with the exact pending run without accepting it",
   prompt: "print the agent setup prompt",
 };
 
@@ -268,6 +269,10 @@ export function buildWorkflowCommand(parsed, workflowOsBin = workflowOsPath()) {
       requirePositionals(positionals, 2, "submit-receipt requires <run-id> <receipt-file>");
       return [...base, "--mock-all-local-skills", "dogfood", "operator-receipt", "submit",
         "--run-id", positionals[0], "--receipt-file", positionals[1]];
+    case "check-receipt":
+      requirePositionals(positionals, 2, "check-receipt requires <run-id> <receipt-file>");
+      return [...base, "dogfood", "operator-receipt", "check",
+        "--run-id", positionals[0], "--receipt-file", positionals[1]];
     case "approve":
       requirePositionals(positionals, 2, "approve requires <run-id> <approval-id>");
       if (!options.reason) {
@@ -429,6 +434,7 @@ function runParsed(parsed) {
     case "inspect":
     case "approve":
     case "submit-receipt":
+    case "check-receipt":
       return runWorkflowCommand(parsed);
     case "phase-start":
       return runPhaseStart(parsed);

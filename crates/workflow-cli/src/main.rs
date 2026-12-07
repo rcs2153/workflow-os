@@ -268,6 +268,10 @@ fn run(args: &[String]) -> Result<(), WorkflowOsError> {
             run_id,
             receipt_file,
         } => dogfood_operator_receipt::submit(&invocation, run_id, receipt_file),
+        Command::DogfoodOperatorReceiptCheck {
+            run_id,
+            receipt_file,
+        } => dogfood_operator_receipt::check(&invocation, run_id, receipt_file),
         Command::Version => {
             version_command(&invocation);
             Ok(())
@@ -13281,6 +13285,10 @@ enum Command {
         run_id: String,
         receipt_file: PathBuf,
     },
+    DogfoodOperatorReceiptCheck {
+        run_id: String,
+        receipt_file: PathBuf,
+    },
     DogfoodApprovalPresentationPersist {
         run_id: String,
         approval_id: String,
@@ -13616,6 +13624,13 @@ fn parse_dogfood_command(args: &[String]) -> Result<Command, WorkflowOsError> {
         args.get(2).map(String::as_str),
         args.get(3).map(String::as_str),
     ) {
+        (Some("operator-receipt"), Some("check"), _) => {
+            validate_command_options(args, 3, &["--run-id", "--receipt-file"], &[])?;
+            Ok(Command::DogfoodOperatorReceiptCheck {
+                run_id: required_flag_value(args, "--run-id")?,
+                receipt_file: PathBuf::from(required_flag_value(args, "--receipt-file")?),
+            })
+        }
         (Some("operator-receipt"), Some("submit"), _) => {
             validate_command_options(args, 3, &["--run-id", "--receipt-file"], &[])?;
             Ok(Command::DogfoodOperatorReceiptSubmit {
