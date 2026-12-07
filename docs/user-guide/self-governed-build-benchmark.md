@@ -133,7 +133,20 @@ npm run dogfood:benchmark -- next-action <run-id> --state-dir <state-dir>
 The helper forwards the kernel's read-only response. Both `status` and
 `next-action` project `waiting_for_operator_receipt`,
 `blocks_other_work: false` and `copy_replay_allowed: false`. This is not
-an actionable approval request. `phase-close` returns exit 3 and
+an actionable approval request. The response identifies the persisted copy
+presentation and the exact required digests. Compare earlier verifier output
+against that binding without consuming it:
+
+```sh
+npm run dogfood:benchmark -- check-receipt <run-id> <receipt-file> --state-dir <state-dir>
+```
+
+A different manifest is evidence for a different candidate, not a reason to
+repeat the copy. A matching manifest alone is not sufficient: the verifier
+output must include the matching receipt, helper and run binding. A comparison
+is not host attestation or permission to rerun the operator command.
+
+`phase-close` returns exit 3 and
 `phase_closed: false` for the non-terminal phase. Keep other authorized
 work runnable; do not close or block the whole goal on this result.
 

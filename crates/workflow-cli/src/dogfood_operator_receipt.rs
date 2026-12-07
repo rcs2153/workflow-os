@@ -179,6 +179,9 @@ pub(super) fn print_wait(
         "blocks_other_work": false,
         "copy_replay_allowed": false,
         "boot_authorized": false,
+        "copy_presentation_id": proof.presentation_id(),
+        "copy_presentation_content_hash": proof.content_hash(),
+        "required_evidence": "Final verification JSON for these exact manifest, receipt and helper digests. If the copy started but no final JSON exists, preserve its partial output for reconciliation.",
         "expected_manifest": target.manifest,
         "expected_receipt": target.receipt,
         "expected_helper_sha256": target.helper,
@@ -220,6 +223,11 @@ struct OperatorReport {
     handoff_granted: bool,
 }
 
+#[derive(Deserialize)]
+struct ReceiptManifest {
+    manifest: String,
+}
+
 fn suffix(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 48
@@ -228,7 +236,7 @@ fn suffix(value: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
-fn read_receipt(path: &Path) -> Result<OperatorReport, WorkflowOsError> {
+fn read_receipt_bytes(path: &Path) -> Result<Vec<u8>, WorkflowOsError> {
     if !path.symlink_metadata().map_err(|_| invalid())?.is_file() {
         return Err(invalid());
     }
@@ -243,7 +251,70 @@ fn read_receipt(path: &Path) -> Result<OperatorReport, WorkflowOsError> {
     if bytes.len() > 4096 {
         return Err(invalid());
     }
-    serde_json::from_slice(&bytes).map_err(|_| invalid())
+    Ok(bytes)
+}
+
+pub(super) fn check(
+    invocation: &Invocation,
+    run_id: &str,
+    receipt_path: &Path,
+) -> Result<(), WorkflowOsError> {
+    let run_id = WorkflowRunId::new(run_id)?;
+    let backend = workflow_core::LocalStateBackend::for_inspection(invocation.state_dir());
+    let run = backend.rehydrate_run(&run_id)?;
+    if !is_waiting(&run) && !needs_reconciliation(&run) {
+        return Err(invalid());
+    }
+    let proof = copy_proof(&backend, &run)?;
+    let target = expected(proof.approved_scope())?;
+    let bytes = read_receipt_bytes(receipt_path)?;
+    // Older verifier output has a manifest but no helper or run binding.
+    let observed: ReceiptManifest = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
+    if !digest(&observed.manifest) {
+        return Err(invalid());
+    }
+    let (status, next_action) = if observed.manifest != target.manifest {
+        (
+            "different_candidate",
+            "Keep this evidence with its original candidate. Locate the current candidate's final verification output or preserve partial output for reconciliation; do not replay the copy.",
+        )
+    } else if serde_json::from_slice::<OperatorReport>(&bytes)
+        .is_ok_and(|report| report.matches(&run_id, &target))
+    {
+        if is_waiting(&run) {
+            (
+                "matches_pending_binding",
+                "The report matches this pending run. Submit it through the existing receipt path only if it is the operator's actual verification output.",
+            )
+        } else {
+            (
+                "matching_binding_requires_reconciliation",
+                "The report matches the binding, but this run requires event reconciliation. Do not submit or replay the copy.",
+            )
+        }
+    } else {
+        (
+            "current_manifest_incomplete_or_mismatched",
+            "The manifest matches, but the full run-bound receipt does not. Recover the original verifier output; do not submit this report or replay the copy.",
+        )
+    };
+    println!(
+        "{}",
+        serde_json::json!({
+            "run_id": run_id,
+            "status": status,
+            "observed_manifest": observed.manifest,
+            "expected_manifest": target.manifest,
+            "expected_receipt": target.receipt,
+            "expected_helper_sha256": target.helper,
+            "copy_presentation_id": proof.presentation_id(),
+            "copy_replay_allowed": false,
+            "boot_authorized": false,
+            "receipt_consumed": false,
+            "next_action": next_action
+        })
+    );
+    Ok(())
 }
 
 fn accepted(run: &WorkflowRun, reason: &str) -> bool {
@@ -271,32 +342,9 @@ pub(super) fn submit(
     }
     let proof = copy_proof(&backend, &run)?;
     let target = expected(proof.approved_scope())?;
-    let receipt = read_receipt(receipt_path)?;
-    if receipt.run_id != run_id.as_str()
-        || receipt.manifest != target.manifest
-        || receipt.receipt_digest != target.receipt
-        || receipt.helper_sha256 != target.helper
-        || receipt.verified_artifacts != 7
-        || receipt.activation_allowed
-        || receipt.transport_connected
-        || receipt.handoff_granted
-        || [
-            receipt.device,
-            receipt.inode,
-            receipt.helper_device,
-            receipt.helper_inode,
-        ]
-        .contains(&0)
-        || !receipt
-            .stage
-            .strip_prefix("/private/tmp/wos-bootstrap.")
-            .is_some_and(suffix)
-        || !receipt
-            .helper
-            .strip_prefix("/private/tmp/wos-offline-entry.")
-            .and_then(|p| p.strip_suffix("/preimport_offline.py"))
-            .is_some_and(suffix)
-    {
+    let receipt: OperatorReport =
+        serde_json::from_slice(&read_receipt_bytes(receipt_path)?).map_err(|_| invalid())?;
+    if !receipt.matches(&run_id, &target) {
         return Err(invalid());
     }
     // Commit to the normalized operator report, not its path or raw input.
@@ -342,4 +390,33 @@ pub(super) fn submit(
     });
     println!("{result}");
     Ok(())
+}
+
+impl OperatorReport {
+    fn matches(&self, run_id: &WorkflowRunId, target: &Expected<'_>) -> bool {
+        self.run_id == run_id.as_str()
+            && self.manifest == target.manifest
+            && self.receipt_digest == target.receipt
+            && self.helper_sha256 == target.helper
+            && self.verified_artifacts == 7
+            && !self.activation_allowed
+            && !self.transport_connected
+            && !self.handoff_granted
+            && ![
+                self.device,
+                self.inode,
+                self.helper_device,
+                self.helper_inode,
+            ]
+            .contains(&0)
+            && self
+                .stage
+                .strip_prefix("/private/tmp/wos-bootstrap.")
+                .is_some_and(suffix)
+            && self
+                .helper
+                .strip_prefix("/private/tmp/wos-offline-entry.")
+                .and_then(|p| p.strip_suffix("/preimport_offline.py"))
+                .is_some_and(suffix)
+    }
 }
