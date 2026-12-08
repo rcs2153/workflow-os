@@ -5,6 +5,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const releaseStatePath = "docs/release/0.4.0-preview.1_RELEASE_STATE.json";
+const preparationPath = "docs/release/0.4.0-preview.2_CANDIDATE_PREPARATION.json";
 const checklistPath = "docs/release/0.4.0-preview.1_RELEASE_CHECKLIST.md";
 const candidateReportPath = "docs/concepts/0.4.0-preview.1_NATIVE_CANDIDATE_PRODUCTION_REPORT.md";
 const transferReportPath = "docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md";
@@ -328,6 +329,32 @@ export function validateRecordedPublicDownloads(state) {
   validatePublicReleaseDownloads({ state, release: evidence.release, tagCommit: evidence.tag_commit });
 }
 
+export function prepareReleaseValidation({ state, packageManifest, preparation }) {
+  if (preparation === null) return { historicalManifest: packageManifest };
+  const expected = {
+    schema_version: "workflowos.dev/candidate-preparation/v1",
+    version: "0.4.0-preview.2",
+    supersedes_public_version: "0.4.0-preview.1",
+    supersedes_public_commit: "7c5e58012c5861637f0527716ecb358e83e7288b",
+    posture: "preparation_only",
+    publication_authorized: false,
+  };
+  if (!preparation || typeof preparation !== "object" ||
+      Object.keys(preparation).length !== Object.keys(expected).length ||
+      Object.entries(expected).some(([key, value]) => preparation[key] !== value)) {
+    fail(["candidate preparation must bind the exact unpublished successor and historical source"]);
+  }
+  if (packageManifest.version !== expected.version) {
+    fail(["candidate preparation version does not match package version"]);
+  }
+  if (state.version !== expected.supersedes_public_version ||
+      state.candidate_source_commit !== expected.supersedes_public_commit) {
+    fail(["candidate preparation does not match the historical published record"]);
+  }
+  validateRecordedPublicDownloads(state);
+  return { historicalManifest: { version: expected.supersedes_public_version } };
+}
+
 async function run() {
   const args = process.argv.slice(2);
   if (args.length !== 0 && (args.length !== 4 || args[0] !== "--public-release" ||
@@ -337,6 +364,14 @@ async function run() {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   const state = JSON.parse(await readFile(resolve(root, releaseStatePath), "utf8"));
   const packageManifest = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
+  const preparation = await readFile(resolve(root, preparationPath), "utf8").then(
+    JSON.parse,
+    (error) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    },
+  );
+  const { historicalManifest } = prepareReleaseValidation({ state, packageManifest, preparation });
   const documents = new Map();
   const existingPaths = new Set();
 
@@ -354,7 +389,7 @@ async function run() {
 
   validateReleaseStateSnapshot({
     state,
-    packageManifest,
+    packageManifest: historicalManifest,
     documents,
     existingPaths,
     isAncestor(commit) {
@@ -367,6 +402,9 @@ async function run() {
   });
 
   console.log(`Release state is consistent for ${state.version}.`);
+  if (preparation !== null) {
+    console.log(`Candidate ${packageManifest.version} is preparation-only; publication is not authorized.`);
+  }
   if (args.length > 0) {
     const release = JSON.parse(await readFile(args[1], "utf8"));
     validatePublicReleaseDownloads({ state, release, tagCommit: args[3] });

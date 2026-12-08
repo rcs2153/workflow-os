@@ -1960,7 +1960,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 
 [[package]]
 name = "workflow-cli"
-version = "0.4.0-preview.1"
+version = "0.4.0-preview.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -1971,7 +1971,7 @@ dependencies = [
 
 [[package]]
 name = "workflow-core"
-version = "0.4.0-preview.1"
+version = "0.4.0-preview.2"
 dependencies = [
  "base64",
  "fs2",
@@ -1994,7 +1994,7 @@ dependencies = [
 
 [[package]]
 name = "workflow-hosted"
-version = "0.4.0-preview.1"
+version = "0.4.0-preview.2"
 dependencies = [
  "axum",
  "postgres",
@@ -2010,7 +2010,7 @@ dependencies = [
 
 [[package]]
 name = "workflow-local-host"
-version = "0.4.0-preview.1"
+version = "0.4.0-preview.2"
 dependencies = [
  "nix",
  "rusqlite",

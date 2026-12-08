@@ -1,0 +1,8 @@
+{
+  "schema_version": "workflowos.dev/candidate-preparation/v1",
+  "version": "0.4.0-preview.2",
+  "supersedes_public_version": "0.4.0-preview.1",
+  "supersedes_public_commit": "7c5e58012c5861637f0527716ecb358e83e7288b",
+  "posture": "preparation_only",
+  "publication_authorized": false
+}
