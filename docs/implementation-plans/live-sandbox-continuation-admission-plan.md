@@ -3374,9 +3374,9 @@ one retained Unix datagram peer and **no connected network backend**. An
 observer exists before launch; any queued datagram, including an empty one,
 refuses without draining. A guest hold fragment bounds its wait and rechecks
 the declared NIC, policy and counters. Readiness remains a guest report, not
-an attestation or a grant to attach transport. The revised guest hold has not
-been executed. This does not qualify NAT or replace the outside-inner-guest
-Linux filter with a custom packet relay.
+an attestation or a grant to attach transport. At this staging checkpoint,
+the revised guest hold had not yet been executed. This does not qualify NAT
+or replace the outside-inner-guest Linux filter with a custom packet relay.
 
 Owner-conducted review found that the first offline wrapper accepted caller
 hashes and launched from mutable paths. The stopped correction consumes an
@@ -3431,13 +3431,85 @@ closed with 39 events and one approval, not an independent host receipt from
 the kernel. File edits, packaging, tests, native authentication, copying and
 verification were executor work outside the mock preview handlers.
 
-**Remaining gate:** independently review the exact stopped launch, protected
-custody, outside-peer observation and bounded measurement scope before any VM
-trial. Successful staged-runtime admission, guest hold execution, connected
+**Remaining gate at this checkpoint:** independently review the exact stopped
+launch, protected custody, outside-peer observation and bounded measurement
+scope before any VM trial. Successful staged-runtime admission, guest hold execution, connected
 transport, attributable observation, protected time/generation and live-effect
 admission remain unproven. Do not turn an inactive copy receipt into launch
 authority, treat the socket as NAT evidence, or advance an unrelated roadmap
 lane while the active gate remains unmet.
+
+#### Attended Offline Hold And Cleanup
+
+On December 7, the operator ran one separately authorized held-guest
+observation on the same Mac. The exact candidate followed the historical
+staging result above but had a new manifest and a locally ad-hoc-signed
+VFKit build. Workflow OS accepted the new inactive copy receipt once; a
+repeat submission returned the original commitment with no new receipt.
+A separate AI reviewer checked the exact launch packet, including the
+deadline recheck immediately before spawn. This was not independent human
+assurance. The operator performed the native action outside the kernel;
+the kernel did not execute it or generate a WorkReport.
+
+The local capture exited zero and matched the operator's output. It
+reported the guest held, the pinned VFKit stopped message, one TERM and
+no KILL, child exit zero and reap, and confirmation that the owned group
+was absent. The stop observation elapsed 5,046 ms. Transport and handoff
+remained false. Local capture metadata put the attempt inside the
+approved start window; that is not an authenticated clock measurement.
+
+| Evidence | Binding |
+| --- | --- |
+| Seven-artifact manifest SHA-256 | `6c74811e78f29f25823119be25b58ca7ff673e0aba6cae1a9052f02375baa360` |
+| Accepted copy commitment | `24c6d7bba972ed2e7c25e7c62b79d1ae5bb299f77774b7c07c86b33f8ea75981` |
+| Bounded observation capture SHA-256 | `43e5eeacc9c24dcd07df5f7abc0fc440defe191a4347fff91447cff31616d598` |
+| Governed observation | `run-1796708786661155000-2`; proof `presentation/815643a4ec0009f8`; terminal, 39 events, one approval, no retries or escalations |
+
+The operator retains the raw capture and private paths. A digest is a
+record identifier here, not an attestation. This is evidence of an exact
+offline lifecycle, not proof of graceful teardown, hard VM lifetime,
+zero egress, or attributable NAT and outside capture. It does not
+qualify the intended host, authenticate UTC, establish generation
+custody outside rollback, meet the deadline checklist, or authorize
+provider activity. Preserve the spent attempt. Next, compare the
+isolated preboot/NAT and outside capture proposal against the intended-host
+criteria; do not repeat this trial unless a specific evidence gap warrants it.
+
+#### Offline Routed Sink And Pre-Forwarding Refusals
+
+A separate December 7 diskless Linux trial placed the workload, router and
+receiving sink in three private namespaces joined only by two internal veth
+links. It had no external NIC, NAT backend, shared host mounts or management
+endpoint. IPv4 source translation occurred only inside the synthetic routing
+fixture; IPv6 used static neighbor entries for its known veth peers.
+
+Missing sink observation and changed rules each refused while forwarding
+was disabled. Restoring the exact rules and zero baseline allowed one IPv4
+request from the translated source and one IPv6 request from the expected
+workload source to reach the sink. The sink saw zero denied requests; the
+router counted one IPv4 and one IPv6 denial at each of forwarding and local
+input. Forwarding was disabled before terminal counter verification. Guest
+exit was zero; the VFKit process was reaped and its group was absent.
+
+| Evidence | Binding |
+| --- | --- |
+| Diskless image SHA-256 | `8a894fda128c8eb87d831fa416b702244c275165aafe23514f4ebb3b6ea3eb2e` |
+| Local serial capture SHA-256 | `5786765d7eea3d92b65bcda93b475872ca81c40571c183ec24d591ba91a56e75` |
+| Governed native trial | `run-1796709900366794000-2`; proof `presentation/83e279cec23ac7ad`; terminal with one approval, no retries or escalations |
+
+This proves the named controls in the exact local fixture. It does not
+prove dynamic neighbor discovery, enforcement during concurrent privileged
+rule changes, independently managed capture custody or coverage of a live
+carrier, MAC NAT, time or generation qualification, or any external
+effect. The kernel did not launch VFKit or collect an automatic WorkReport.
+No runtime scripts, private captures or operator paths are distributed here.
+
+Do not repeat the same fixture for stronger claims. Select an exact managed
+boundary with observation that covers both host-local and forwarded traffic
+before the carrier can forward, pin its ownership and capture configuration,
+and require separate review before enabling it. The audited inherited-FD
+carrier alone is not an observer or policy-readiness gate. Preserve the
+published-preview and cross-harness sequence.
 
 ### Designated VM Framed Notification Result
 
