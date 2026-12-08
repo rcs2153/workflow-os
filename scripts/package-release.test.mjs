@@ -428,7 +428,7 @@ test("final admission rejects source, dirtiness, version, binary, and target dri
   writeFileSync(
     cargoLockPath,
     readFileSync(cargoLockPath, "utf8").replace(
-      'name = "workflow-core"\nversion = "0.4.0-preview.1"',
+      `name = "workflow-core"\nversion = "${version}"`,
       'name = "workflow-core"\nversion = "9.9.9"',
     ),
   );

@@ -10,6 +10,7 @@ const macosWorkflowPath = resolve(import.meta.dirname, "../.github/workflows/fin
 const linuxWorkflow = readFileSync(linuxWorkflowPath, "utf8");
 const macosWorkflow = readFileSync(macosWorkflowPath, "utf8");
 const workflows = [linuxWorkflow, macosWorkflow];
+const candidateVersion = JSON.parse(readFileSync(resolve(import.meta.dirname, "../package.json"), "utf8")).version;
 
 test("candidate workflows are manual, exact-source bound, and least privilege", () => {
   for (const workflow of workflows) {
@@ -22,7 +23,7 @@ test("candidate workflows are manual, exact-source bound, and least privilege", 
     assert.match(workflow, /persist-credentials: false/);
     assert.match(workflow, /test "\$\(git rev-parse HEAD\)" = "\$\{SOURCE_COMMIT\}"/);
     assert.match(workflow, /git status --porcelain --untracked-files=all/);
-    assert.match(workflow, /0\.4\.0-preview\.1/);
+    assert.ok(workflow.includes(`= "${candidateVersion}"`));
     assert.match(workflow, /permissions:\n  contents: read/);
     assert.match(workflow, /timeout-minutes: 45/);
     assert.doesNotMatch(workflow, /contents: write|actions: write|packages: write|pull-requests: write/);
@@ -67,7 +68,7 @@ test("macOS candidate workflow requires native arm64 execution and macOS evidenc
   assert.match(macosWorkflow, /runs-on: macos-15/);
   assert.match(macosWorkflow, /test "\$\(uname -m\)" = "arm64"/);
   assert.match(macosWorkflow, /TARGET: aarch64-apple-darwin/);
-  assert.match(macosWorkflow, /workflow-os-v0\.4\.0-preview\.1-macos-/);
+  assert.ok(macosWorkflow.includes(`workflow-os-v${candidateVersion}-macos-`));
   assert.match(macosWorkflow, /shasum -a 256 --check/);
   assert.match(macosWorkflow, /Mach-O 64-bit executable arm64/);
   assert.match(macosWorkflow, /binary_sha256: process\.env\.BINARY_SHA256/);
@@ -79,7 +80,7 @@ test("macOS candidate workflow requires native arm64 execution and macOS evidenc
 test("both native verifiers extract the expected package root under pipefail", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "candidate-archive-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
-  const version = "0.4.0-preview.1";
+  const version = candidateVersion;
   writeFileSync(join(folder, "package.json"), JSON.stringify({ version }));
 
   for (const [workflow, target] of [
@@ -121,7 +122,7 @@ test("both native verifiers extract the expected package root under pipefail", (
 test("Linux candidate workflow remains native musl and separately named", () => {
   assert.match(linuxWorkflow, /runs-on: ubuntu-24\.04/);
   assert.match(linuxWorkflow, /TARGET: x86_64-unknown-linux-musl/);
-  assert.match(linuxWorkflow, /workflow-os-v0\.4\.0-preview\.1-linux-/);
+  assert.ok(linuxWorkflow.includes(`workflow-os-v${candidateVersion}-linux-`));
   assert.match(linuxWorkflow, /musl-gcc/);
   assert.match(linuxWorkflow, /sha256sum "\$\{package_root\}\/workflow-os"/);
   assert.match(linuxWorkflow, /ELF 64-bit.*x86-64.*static/);

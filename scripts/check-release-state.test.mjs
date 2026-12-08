@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 
-import { validatePublicReleaseDownloads, validateReleaseStateSnapshot } from "./check-release-state.mjs";
+import { prepareReleaseValidation, validatePublicReleaseDownloads, validateReleaseStateSnapshot } from "./check-release-state.mjs";
 import { productSurfacePaths, validateProductSurface } from "./check-product-surface.mjs";
 
 const finalCommit = "0d5a9c2ae26f42fc4efa907942a66e49a9e41c59";
@@ -380,6 +380,26 @@ test("rejects active release version drift", () => {
   const input = fixture();
   input.packageManifest.version = "0.4.0-preview.2";
   assert.throws(() => validateReleaseStateSnapshot(input), /does not match package version/);
+});
+
+test("preparation preserves the published pair and grants no publication", async () => {
+  const load = async (name) => JSON.parse(await readFile(new URL(`../docs/release/${name}`, import.meta.url), "utf8"));
+  const input = {
+    state: await load("0.4.0-preview.1_RELEASE_STATE.json"),
+    packageManifest: { version: "0.4.0-preview.2" },
+    preparation: await load("0.4.0-preview.2_CANDIDATE_PREPARATION.json"),
+  };
+  assert.deepEqual(prepareReleaseValidation(input), { historicalManifest: { version: "0.4.0-preview.1" } });
+  assert.throws(() => prepareReleaseValidation({ ...input, packageManifest: { version: "0.4.0-preview.3" } }),
+    /does not match package version/);
+  assert.throws(() => prepareReleaseValidation({ ...input, preparation: { ...input.preparation, publication_authorized: true } }),
+    /exact unpublished successor/);
+  assert.throws(() => prepareReleaseValidation({ ...input, state: { ...input.state, public_download_evidence: undefined } }),
+    /dated observation/);
+  assert.throws(() => prepareReleaseValidation({ ...input, state: { ...input.state, candidate_source_commit: candidateCommit } }),
+    /historical published record/);
+  assert.throws(() => prepareReleaseValidation({ ...input, preparation: { ...input.preparation, artifacts: [] } }),
+    /exact unpublished successor/);
 });
 
 test("rejects missing or duplicate native candidate targets", () => {

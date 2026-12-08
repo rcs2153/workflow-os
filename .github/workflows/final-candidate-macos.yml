@@ -21,7 +21,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 45
     env:
-      ARTIFACT_NAME: workflow-os-v0.4.0-preview.1-macos-${{ inputs.source_commit }}
+      ARTIFACT_NAME: workflow-os-v0.4.0-preview.2-macos-${{ inputs.source_commit }}
       SOURCE_COMMIT: ${{ inputs.source_commit }}
       TARGET: aarch64-apple-darwin
       WORKFLOW_DEFINITION_COMMIT: ${{ github.workflow_sha }}
@@ -65,7 +65,7 @@ jobs:
           cache: npm
 
       - name: Verify candidate version identity
-        run: test "$(node -p 'require("./package.json").version')" = "0.4.0-preview.1"
+        run: test "$(node -p 'require("./package.json").version')" = "0.4.0-preview.2"
 
       - name: Install locked JavaScript dependencies
         run: npm ci
@@ -169,7 +169,7 @@ jobs:
             writeFileSync("dist/final/candidate-evidence.json", `${JSON.stringify(evidence, null, 2)}\n`);
           '
         env:
-          CANDIDATE_VERSION: 0.4.0-preview.1
+          CANDIDATE_VERSION: 0.4.0-preview.2
 
       - name: Upload bounded candidate evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
