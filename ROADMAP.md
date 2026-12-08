@@ -179,7 +179,7 @@ See the [release evidence rules](docs/release/0.4.0-preview.1_RELEASE_SCOPE_DECI
 | Item | Status and exact remaining gate | Decision authority | Evidence | Updated | Exit |
 | --- | --- | --- | --- | --- | --- |
 | P0 bounded local `0.4.0-preview.1` developer preview | **Exact pair `7c5e5801` published and anonymously verified.** The GitHub prerelease contains both native archives and checksum files. Quiet cohort evaluation remains next; no human usability claim, registry release, or broader announcement. | Delegated maintainer owns evidence and preparation; external outreach and announcement require separate scoped authority. | [Current checklist](docs/release/0.4.0-preview.1_RELEASE_CHECKLIST.md#current-local-preview-acceptance), [public download evidence](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#verified-public-downloads) | 2026-12-04 | Scoped GitHub publication and download checks complete; collect first-use cohort evidence before considering broader announcement. |
-| P0 cross-harness authoritative continuation | **Blocked at intended-host qualification.** Bind a verified isolated host, operator and capture custody to the stopped launch, review its exact manifest independently, then measure no-dispatch behavior under a separate scoped decision. | Host operator supplies and owns the boundary evidence; independent reviewer assesses it; delegated maintainer records the governed decision. A live sandbox action needs its own exact-target grant. | [Zero-egress preboot evidence](docs/implementation-plans/live-sandbox-continuation-admission-plan.md#zero-egress-preboot-payload) and [milestone plan](docs/implementation-plans/cross-harness-authoritative-continuation-milestone-plan.md) | 2026-11-16 | All [exit criteria](#cross-harness-exit-criteria) are evidenced on the declared boundary, including independent reconstruction. |
+| P0 cross-harness authoritative continuation | **Offline hold and cleanup verified; intended-host qualification remains open.** Verify the preboot/NAT boundary and attributable outside capture, bind trusted time and external generation custody, then measure no-dispatch behavior under a separate scoped decision. | Host operator supplies and owns the boundary evidence; independent reviewer assesses it; delegated maintainer records the governed decision. A live sandbox action needs its own exact-target grant. | [Attended offline hold and cleanup](docs/implementation-plans/live-sandbox-continuation-admission-plan.md#attended-offline-hold-and-cleanup) and [milestone plan](docs/implementation-plans/cross-harness-authoritative-continuation-milestone-plan.md) | 2026-12-07 | All [exit criteria](#cross-harness-exit-criteria) are evidenced on the declared boundary, including independent reconstruction. |
 | Scoped v1 decision | **Queued, not declared.** Review the completed proof and decide whether the local kernel plus one supported consequential handoff is the v1 contract. | Maintainer and release decision authority, informed by independent evidence. | [Current Product Contract](docs/user-guide/current-product-contract.md) and [closed local evaluation](#closed-evaluation-findings) | 2026-11-16 | Record the supported contract and enter release hardening, or name the remaining non-negotiable criteria before adding work. |
 
 #### Published Preview Feedback
@@ -220,8 +220,20 @@ not a VM. On November 19 an inactive seven-artifact no-uplink candidate was
 copied into protected root custody and separately rehashed by an
 owner-operated read-only command. This is not independent reviewer acceptance.
 See the [staging result](docs/implementation-plans/live-sandbox-continuation-admission-plan.md#inactive-no-uplink-bootstrap-staging).
-Composed host/capture qualification and independent exact-trial review remain
-open. This does not add a new milestone or authorize VM activation.
+On December 7, a separately reviewed and authorized [attended offline
+trial](docs/implementation-plans/live-sandbox-continuation-admission-plan.md#attended-offline-hold-and-cleanup)
+observed the held guest and confirmed owned-process cleanup with one TERM
+and no KILL. That proves the observed offline lifecycle for the exact
+candidate, not composed host/capture qualification. The connected-boundary
+review remains open. Do not repeat the successful trial or treat it as
+authority to activate another launch.
+
+The [offline routed-sink result](docs/implementation-plans/live-sandbox-continuation-admission-plan.md#offline-routed-sink-and-pre-forwarding-refusals)
+also passed on the Mac: the lab kept forwarding disabled until its Linux
+filter and sink observation were verified, and the separate synthetic sink
+counted only the allowed IPv4 and IPv6 requests. This closes that fixture,
+not the intended-host gate. The next admissible host work must bind an exact
+carrier, outside observer and operator custody before connected testing.
 
 Use Codex to start and Claude Desktop as the distinct replacement principal.
 Both use the same kernel-owned durable run through public surfaces, not direct
