@@ -128,6 +128,10 @@ Side-effect governance is implemented on documented paths; it is not general pro
   [verified native downloads](../release/0.4.0-preview.2_PUBLICATION.md#verified-public-downloads).
   The earlier preview.1 remains historical; recommend preview.2 for its
   dependency remediation. The quiet maintainer cohort remains pending.
+  A released preview.2 `needs_changes` review correctly reports
+  `not_authorized` but may display contradictory promotion wording. Follow
+  the [shipped limitation](../release/0.4.0-preview.2_PUBLICATION.md#shipped-authoring-review-limitation),
+  keep such drafts inactive, and do not claim the source correction is shipped.
   Further publication actions require separate exact-scope gates under the
   [standing preview delegation](../release/0.4.0-preview.2_PUBLICATION.md#standing-delegated-preview-publication).
   Outreach and any launch announcement require separate authorization. The finite

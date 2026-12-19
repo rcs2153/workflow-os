@@ -18,6 +18,15 @@
 
 This command is an authoring surface. It is designed to help a maintainer or agent understand what would need to be authored before a recommendation can become active governance. Draft file output is explicit and review-only; active promotion is a separate explicit mutation boundary.
 
+**Published preview.2 limitation:** the released Mac package returned
+`status: not_authorized` for a `needs_changes` decision while emitting
+`approval_allows` text suggesting future promotion. Treat any non-authorizing
+decision as no permission to promote; keep the draft inactive and stop on
+contradictory review output. The correction in [PR #1031](https://github.com/rcs2153/workflow-os/pull/1031)
+is on current source, not the released binary. During the supervised
+preview.2 evaluation, use only non-persisting review; do not promote or
+execute the candidate. See [shipped evidence](../release/0.4.0-preview.2_PUBLICATION.md#shipped-authoring-review-limitation).
+
 ## First-Use Workflow
 
 1. Run `workflow-os first-run` from the initialized repository, then follow
