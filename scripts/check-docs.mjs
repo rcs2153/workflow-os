@@ -2,6 +2,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 import { productSurfacePaths, validateProductSurface } from "./check-product-surface.mjs";
+import { loadPublishedPreview } from "./check-release-state.mjs";
 
 const requiredFiles = [
   "README.md",
@@ -51,7 +52,8 @@ const productDocuments = new Map(await Promise.all(productSurfacePaths.map(async
   await readFile(join(root, path), "utf8"),
 ])));
 const releaseState = JSON.parse(await readFile(join(root, "docs/release/0.4.0-preview.1_RELEASE_STATE.json"), "utf8"));
-validateProductSurface(productDocuments, releaseState);
+const packageManifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+validateProductSurface(productDocuments, await loadPublishedPreview(root, releaseState, packageManifest));
 
 for (const file of allFiles) {
   if (!file.endsWith(".md")) {

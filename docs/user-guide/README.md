@@ -1,7 +1,7 @@
 # Workflow OS User Guide
 
 These guides cover the published Workflow OS
-[`0.4.0-preview.1` developer prerelease](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.1) and the source on
+[`0.4.0-preview.2` developer prerelease](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.2) and the source on
 `main`. Workflow OS is an open-source, local-first
 continuity-of-authority kernel for agentic work. It binds procedure authority,
 invocation authority, and execution truth so an authorized replacement can

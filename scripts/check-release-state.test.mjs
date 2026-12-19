@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 
-import { prepareReleaseValidation, validatePublicReleaseDownloads, validateReleaseStateSnapshot } from "./check-release-state.mjs";
+import { prepareReleaseValidation, validatePreviewPublication, validatePublicReleaseDownloads, validateReleaseStateSnapshot } from "./check-release-state.mjs";
 import { productSurfacePaths, validateProductSurface } from "./check-product-surface.mjs";
 
 const finalCommit = "0d5a9c2ae26f42fc4efa907942a66e49a9e41c59";
@@ -69,12 +69,60 @@ test("rejects draft releases, tag drift, and ambiguous or missing asset inventor
   }
 });
 
+async function previewPublicationFixture() {
+  const load = async (name) => JSON.parse(await readFile(new URL(`../docs/release/${name}`, import.meta.url), "utf8"));
+  return {
+    historicalState: await load("0.4.0-preview.1_RELEASE_STATE.json"),
+    packageManifest: { version: "0.4.0-preview.2" },
+    admission: await load("0.4.0-preview.2_ADMITTED_PAIR.json"),
+    publication: await load("0.4.0-preview.2_PUBLICATION_RECORD.json"),
+    isAncestor: (commit) => commit === "52528f2ac34a2f9da322680276a83722a1ce5071",
+  };
+}
+
+test("recorded patched preview is published only against its admitted exact source and assets", async () => {
+  const input = await previewPublicationFixture();
+  const current = validatePreviewPublication(input);
+  assert.equal(current.version, "0.4.0-preview.2");
+  assert.equal(current.publication_authorized, false);
+  assert.equal(current.public_download_evidence.release.id, 488891899);
+  for (const mutate of [
+    (x) => { x.admission.admission_decision.decision = "denied"; },
+    (x) => { x.admission.admission_decision.public_release_authority = true; },
+    (x) => { x.admission.candidates[0].source_commit = "f".repeat(40); },
+    (x) => { x.admission.expected_assets.pop(); },
+    (x) => { x.publication.source = "f".repeat(40); },
+    (x) => { x.publication.previous_tag_source = "f".repeat(40); },
+    (x) => { x.publication.publication_authorized = true; },
+    (x) => { x.publication.release.draft = true; },
+    (x) => { x.publication.release.prerelease = false; },
+    (x) => { x.publication.release.tag_name = "v0.4.0-preview.1"; },
+    (x) => { x.publication.release.html_url = "https://example.com/release"; },
+    (x) => { x.publication.release.assets[0].browser_download_url = "https://example.com/archive"; },
+    (x) => { x.publication.release.assets[0].size += 1; },
+    (x) => { x.publication.release.assets[0].digest = "sha256:" + "f".repeat(64); },
+    (x) => { x.publication.verified_at = "2020-01-01T00:00:00Z"; },
+    (x) => { x.publication.downloads[0].status = 404; },
+    (x) => { x.publication.downloads[0].url = "https://example.com/archive"; },
+    (x) => { x.publication.downloads[0].size += 1; },
+    (x) => { x.publication.downloads[0].digest = "sha256:" + "f".repeat(64); },
+    (x) => { x.publication.downloads.push(x.publication.downloads[0]); },
+    (x) => { x.publication.downloads.pop(); },
+    (x) => { x.isAncestor = () => false; },
+  ]) {
+    const changed = await previewPublicationFixture();
+    mutate(changed);
+    assert.throws(() => validatePreviewPublication(changed), /Release state validation failed/);
+  }
+  assert.throws(() => validatePreviewPublication({ ...input, publication: null }), /Release state validation failed/);
+});
+
 test("product docs reject categorical capability drift and unsupported native-download claims", async () => {
   const docs = new Map(await Promise.all(productSurfacePaths.map(async (path) => [
     path,
     await readFile(new URL(`../${path}`, import.meta.url), "utf8"),
   ])));
-  const state = JSON.parse(await readFile(new URL("../docs/release/0.4.0-preview.1_RELEASE_STATE.json", import.meta.url), "utf8"));
+  const state = validatePreviewPublication(await previewPublicationFixture());
   assert.doesNotThrow(() => validateProductSurface(docs, state));
   const stale = new Map(docs);
   stale.set("AGENTS.md", `${docs.get("AGENTS.md")}\n- hosted/distributed runtime;\n`);
@@ -92,10 +140,18 @@ test("product docs reject categorical capability drift and unsupported native-do
   assert.throws(() => validateProductSurface(docs, wrongAsset), /does not match the candidate/);
   const missingLink = new Map(docs);
   missingLink.set("README.md", docs.get("README.md").replaceAll(
-    "https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.1",
+    "https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.2",
     "https://github.com/rcs2153/workflow-os/releases",
   ));
   assert.throws(() => validateProductSurface(missingLink, state), /link the native downloads/);
+  for (const path of ["README.md", "docs/user-guide/README.md", "docs/user-guide/current-product-contract.md"]) {
+    const staleLink = new Map(docs);
+    staleLink.set(path, docs.get(path).replace(
+      "https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.2",
+      "https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.1",
+    ));
+    assert.throws(() => validateProductSurface(staleLink, state), /current release summary|current verified prerelease/);
+  }
   for (const [file, heading, stale] of [
     ["ROADMAP.md", "## Roadmap At A Glance", "The replacement is not admitted or published."],
     ["ROADMAP.md", "### Separate Release Lane", "| P0 preview publication | **Blocked.** |"],

@@ -86,7 +86,7 @@ phase` language does not supersede the active queue.
 
 | Stage | Status |
 | --- | --- |
-| Now | Prepare the quiet maintainer cohort on the [published and anonymously verified patched preview.2 pair](docs/release/0.4.0-preview.2_PUBLICATION.md). The previously [published preview.1](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#verified-public-downloads) remains historically verified but has an affected dependency. Outreach remains separately authorized; human first-use is unmeasured. |
+| Now | Prepare the quiet maintainer cohort on the [published and anonymously verified patched preview.2 pair](docs/release/0.4.0-preview.2_PUBLICATION.md#verified-public-downloads). The previously [published preview.1](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#verified-public-downloads) remains historically verified but has an affected dependency. Outreach remains separately authorized; human first-use is unmeasured. |
 | Next | Review first-use evidence before considering a separate announcement. Return to the [finite cross-harness proof](#cross-harness-exit-criteria) and scoped v1 decision in active-queue order. The intended-host gate remains unmet. |
 | After Scoped V1 Decision | [Authority Continuation Profile Phases 1–3](#post-v1-authority-continuation-tranche), then the first bounded cross-host proof. |
 | Later | Terminal proof, federation, comparative evaluation, reasoning lineage, and [broader runtime and provider work](#later-strategic-capabilities). |

@@ -13,7 +13,7 @@ export const productBoundaryPaths = [
   "docs/user-guide/current-product-contract.md",
 ];
 
-export const productSurfacePaths = [...productBoundaryPaths, "ROADMAP.md"];
+export const productSurfacePaths = [...productBoundaryPaths, "docs/user-guide/README.md", "ROADMAP.md"];
 
 function checkPublishedSummary(documents, path, heading, evidenceLink, level = 2) {
   const headingLine = `${"#".repeat(level)} ${heading}`;
@@ -40,16 +40,27 @@ export function validateProductSurface(documents, releaseState) {
   const claimsNative = /Published preview archives and checksums are available/i.test(readme);
   if (claimsNative || releaseState?.public_download_evidence !== undefined) {
     validateRecordedPublicDownloads(releaseState);
-    if (!claimsNative || !readme.includes(
-      `https://github.com/rcs2153/workflow-os/releases/tag/v${releaseState.version}`,
-    )) {
+    const releaseLink = `https://github.com/rcs2153/workflow-os/releases/tag/v${releaseState.version}`;
+    if (!claimsNative || !readme.includes(releaseLink)) {
       throw new Error("README.md must link the native downloads to the verified prerelease");
     }
-    checkPublishedSummary(documents, "ROADMAP.md", "Roadmap At A Glance", "#verified-public-downloads");
-    checkPublishedSummary(documents, "ROADMAP.md", "Separate Release Lane", "#verified-public-downloads", 3);
+    checkPublishedSummary(documents, "README.md", "Install And Try It", releaseLink);
+    checkPublishedSummary(documents, "README.md", "Evidence And Status", releaseLink);
+    for (const path of ["README.md", "docs/user-guide/README.md", "docs/user-guide/current-product-contract.md"]) {
+      const content = documents.get(path) ?? "";
+      const versionLinks = content.match(/https:\/\/github\.com\/rcs2153\/workflow-os\/releases\/tag\/v[\w.-]+/g) ?? [];
+      if (!versionLinks.includes(releaseLink) || versionLinks.some((link) => link !== releaseLink)) {
+        throw new Error(`${path} must link only the current verified prerelease in its onboarding guidance`);
+      }
+    }
+    const evidenceLink = releaseState.record_kind === "exact_pair_local_preview_admission"
+      ? `docs/release/${releaseState.version}_PUBLICATION.md#verified-public-downloads`
+      : "#verified-public-downloads";
+    checkPublishedSummary(documents, "ROADMAP.md", "Roadmap At A Glance", evidenceLink);
+    checkPublishedSummary(documents, "ROADMAP.md", "Separate Release Lane", evidenceLink, 3);
     checkPublishedSummary(
       documents, "docs/user-guide/current-product-contract.md", "Maturity",
-      `https://github.com/rcs2153/workflow-os/releases/tag/v${releaseState.version}`,
+      releaseLink,
     );
   } else if (!/GitHub-generated source archives only\. The published previews have\s+no attached native binaries or checksum files\./.test(readme)) {
     throw new Error("README.md must disclose the currently verified source-only release downloads");
