@@ -10121,6 +10121,81 @@ fn print_author_workflow_file_output_result(
     );
 }
 
+const DRAFT_REVIEW_BOUNDARY: &str = "Keep edits in workflows/drafts/ with the normal workflow layout. Preflight and default steward review do not register or activate the candidate. Do not move it into the active directory or change the loader layout.";
+
+fn author_workflow_remediation(blockers: &[String]) -> Vec<(&'static str, &'static str)> {
+    // Only fixed, field-level guidance is rendered; do not echo draft values.
+    let mut hints = Vec::new();
+    for blocker in blockers {
+        let hint = match blocker.as_str() {
+            "workflow_id_still_draft_namespace" | "active_workflow_id_conflict" | "validation_error:validation.workflow.duplicate_id" => (
+                "id",
+                "Choose a unique intended workflow ID outside draft/ (for example local/repo-implementation), and keep the file in workflows/drafts/.",
+            ),
+            "owner_posture_incomplete" => (
+                "owner.owning_team, owner.maintainer",
+                "Supply the actual accountable team and maintainer actor ID (user/<name> or the configured group); do not invent ownership or reuse a placeholder.",
+            ),
+            "escalation_posture_incomplete" => (
+                "owner.escalation_contact",
+                "Supply the actual escalation actor ID. A sole maintainer may choose their own actor when appropriate to the local policy.",
+            ),
+            "purpose_missing" => (
+                "description",
+                "Describe the recurring work, intended outcome and boundaries; avoid placeholder text.",
+            ),
+            "triggers_missing" | "validation_error:validation.workflow.triggers_missing" => (
+                "triggers",
+                "Declare a trigger suited to the work; a manual trigger uses triggers: [{id: manual-start, kind: manual}]. This does not schedule or run anything.",
+            ),
+            "steps_missing" | "validation_error:validation.workflow.steps_missing" => (
+                "steps",
+                "Declare ordered steps with id, skill_ref.id and skill_ref.version from existing skill specs. Map the actual inputs in input_mapping; choose policy_requirements, approval_policy.policy.id as required, and explicit terminal_behavior (for example fail_workflow). Do not invent a skill or weaken policy to pass.",
+            ),
+            "draft_lifecycle_still_inactive" => (
+                "owner.lifecycle_status, disabled_by_default",
+                "Decide the intended lifecycle and enabled posture for future promotion. For a genuinely intended runnable low-autonomy candidate, disabled_by_default: false describes that future posture; the draft file stays inactive under the normal layout. Do not lower autonomy or enable disallowed work to pass preflight.",
+            ),
+            "validation_error:validation.workflow.audit_missing" => (
+                "audit_requirements",
+                "Declare required: true and the relevant nonempty events list (for example RunCreated and RunCompleted); choose reference-only storage when required by policy.",
+            ),
+            "validation_error:validation.workflow.cancellation_missing" => (
+                "cancellation_behavior",
+                "Choose explicit cancellation behavior appropriate to the workflow (for example stop).",
+            ),
+            "validation_error:validation.workflow.observability_missing" => (
+                "observability_requirements",
+                "Declare the metrics, tracing or latency tracking applicable to the workflow.",
+            ),
+            _ => (
+                "remaining_validation",
+                "Resolve remaining blocker codes against the workflow and referenced specs before another preflight. Do not bypass validation.",
+            ),
+        };
+        if !hints.contains(&hint) {
+            hints.push(hint);
+        }
+    }
+    hints
+}
+
+fn print_author_workflow_remediation(blockers: &[String]) {
+    println!("draft_review_boundary: {DRAFT_REVIEW_BOUNDARY}");
+    for (field, guidance) in author_workflow_remediation(blockers) {
+        println!("remediation: {field}: {guidance}");
+    }
+}
+
+fn author_workflow_remediation_json(blockers: &[String]) -> serde_json::Value {
+    serde_json::Value::Array(
+        author_workflow_remediation(blockers)
+            .into_iter()
+            .map(|(field, guidance)| serde_json::json!({ "field": field, "guidance": guidance }))
+            .collect(),
+    )
+}
+
 fn print_author_workflow_preflight_result(
     draft: &Path,
     candidate_workflow_id: &WorkflowId,
@@ -10142,6 +10217,7 @@ fn print_author_workflow_preflight_result(
     println!("providers_called: false");
     println!("runtime_state_created: false");
     println!("privacy_boundary: bounded_codes_only_no_raw_payloads");
+    print_author_workflow_remediation(blockers);
     if blockers.is_empty() {
         println!("next_action: steward_review_required_before_any_future_active_promotion");
         println!(
@@ -10183,13 +10259,15 @@ fn author_workflow_preflight_json(
     validation_error_codes: &[String],
 ) -> String {
     format!(
-        "{{\"author_workflow_promotion_preflight\":{{\"schema_version\":\"workflowos.dev/v0\",\"mode\":\"author_workflow_promotion_preflight\",\"status\":\"{}\",\"draft_path\":\"{}\",\"candidate_workflow_id\":\"{}\",\"blockers\":{},\"warnings\":{},\"validation_error_codes\":{},\"non_mutation\":{{\"files_written\":false,\"workflow_registered\":false,\"workflow_promoted\":false,\"commands_executed\":false,\"providers_called\":false,\"runtime_state_created\":false}},\"privacy_boundary\":\"bounded_codes_only_no_raw_payloads\",\"next_action\":\"{}\"}}}}",
+        "{{\"author_workflow_promotion_preflight\":{{\"schema_version\":\"workflowos.dev/v0\",\"mode\":\"author_workflow_promotion_preflight\",\"status\":\"{}\",\"draft_path\":\"{}\",\"candidate_workflow_id\":\"{}\",\"blockers\":{},\"warnings\":{},\"validation_error_codes\":{},\"remediation\":{},\"draft_review_boundary\":\"{}\",\"non_mutation\":{{\"files_written\":false,\"workflow_registered\":false,\"workflow_promoted\":false,\"commands_executed\":false,\"providers_called\":false,\"runtime_state_created\":false}},\"privacy_boundary\":\"bounded_codes_only_no_raw_payloads\",\"next_action\":\"{}\"}}}}",
         status,
         json_escape(&draft.display().to_string()),
         json_escape(candidate_workflow_id.as_str()),
         json_string_array_dynamic(blockers),
         json_string_array_dynamic(warnings),
         json_string_array_dynamic(validation_error_codes),
+        author_workflow_remediation_json(blockers),
+        json_escape(DRAFT_REVIEW_BOUNDARY),
         if blockers.is_empty() {
             "steward_review_required_before_any_future_active_promotion"
         } else {
@@ -10202,6 +10280,10 @@ fn print_author_workflow_draft_status(status: &AuthorWorkflowDraftStatus) {
     println!("Workflow OS governed workflow authoring draft status");
     println!("mode: author_workflow_draft_status");
     println!("status: {}", status.inferred_draft_state);
+    println!(
+        "status_meaning: {}",
+        author_workflow_draft_status_meaning(status)
+    );
     println!("draft_path: {}", status.draft_path.display());
     println!(
         "active_workflow_path: {}",
@@ -10225,6 +10307,14 @@ fn print_author_workflow_draft_status(status: &AuthorWorkflowDraftStatus) {
     println!("next_action: {}", status.recommended_next_action);
 }
 
+fn author_workflow_draft_status_meaning(status: &AuthorWorkflowDraftStatus) -> &'static str {
+    match status.inferred_draft_state {
+        "active_candidate" => "Inactive authoring candidate; no matching active workflow or occupied promotion path was found. This is not an active workflow or approval.",
+        "promoted_preserved" => "A matching active workflow exists; this draft is preserved separately for review.",
+        _ => "An active workflow or occupied target conflicts with the draft; inspect the active definition before considering promotion.",
+    }
+}
+
 fn print_author_workflow_draft_status_boundary() {
     println!("files_written: false");
     println!("active_workflow_file_written: false");
@@ -10242,8 +10332,9 @@ fn print_author_workflow_draft_status_boundary() {
 
 fn author_workflow_draft_status_json(status: &AuthorWorkflowDraftStatus) -> String {
     format!(
-        "{{\"author_workflow_draft_status\":{{\"schema_version\":\"workflowos.dev/v0\",\"mode\":\"author_workflow_draft_status\",\"status\":\"{}\",\"draft_path\":\"{}\",\"active_workflow_path\":\"{}\",\"candidate_workflow_id\":\"{}\",\"draft_content_hash\":\"{}\",\"matching_active_workflow_path\":\"{}\",\"active_workflow_id_conflict_status\":\"{}\",\"boundary\":{{\"files_written\":false,\"active_workflow_file_written\":false,\"draft_moved\":false,\"draft_deleted\":false,\"draft_archived\":false,\"workflow_registered\":false,\"workflow_promoted\":false,\"approval_persisted\":false,\"commands_executed\":false,\"providers_called\":false,\"runtime_state_created\":false,\"report_artifact_written\":false}},\"privacy_boundary\":\"bounded_codes_only_no_raw_payloads\",\"next_action\":\"{}\"}}}}",
+        "{{\"author_workflow_draft_status\":{{\"schema_version\":\"workflowos.dev/v0\",\"mode\":\"author_workflow_draft_status\",\"status\":\"{}\",\"status_meaning\":\"{}\",\"draft_path\":\"{}\",\"active_workflow_path\":\"{}\",\"candidate_workflow_id\":\"{}\",\"draft_content_hash\":\"{}\",\"matching_active_workflow_path\":\"{}\",\"active_workflow_id_conflict_status\":\"{}\",\"boundary\":{{\"files_written\":false,\"active_workflow_file_written\":false,\"draft_moved\":false,\"draft_deleted\":false,\"draft_archived\":false,\"workflow_registered\":false,\"workflow_promoted\":false,\"approval_persisted\":false,\"commands_executed\":false,\"providers_called\":false,\"runtime_state_created\":false,\"report_artifact_written\":false}},\"privacy_boundary\":\"bounded_codes_only_no_raw_payloads\",\"next_action\":\"{}\"}}}}",
         status.inferred_draft_state,
+        json_escape(author_workflow_draft_status_meaning(status)),
         json_escape(&status.draft_path.display().to_string()),
         json_escape(&status.active_workflow_path.display().to_string()),
         json_escape(status.candidate_workflow_id.as_str()),
@@ -10833,7 +10924,12 @@ fn print_author_workflow_steward_review_blocked(
     println!("warnings: {}", joined_dynamic_codes(warnings));
     print_author_workflow_steward_review_non_mutation();
     println!("privacy_boundary: bounded_codes_only_no_raw_payloads");
+    print_author_workflow_remediation(blockers);
     println!("next_action: resolve_preflight_blockers_then_rerun_steward_review");
+    println!(
+        "preflight_command: workflow-os author workflow preflight --draft {}",
+        draft.display()
+    );
 }
 
 fn print_author_workflow_steward_review_result(
@@ -10934,12 +11030,14 @@ fn author_workflow_steward_review_blocked_json(
     validation_error_codes: &[String],
 ) -> String {
     format!(
-        "{{\"author_workflow_steward_review_preview\":{{\"schema_version\":\"workflowos.dev/v0\",\"mode\":\"author_workflow_steward_review_preview\",\"status\":\"review_blocked\",\"draft_path\":\"{}\",\"candidate_workflow_id\":\"{}\",\"preflight_status\":\"blocked\",\"blockers\":{},\"warnings\":{},\"validation_error_codes\":{},\"non_mutation\":{{\"files_written\":false,\"workflow_registered\":false,\"workflow_promoted\":false,\"approval_persisted\":false,\"commands_executed\":false,\"providers_called\":false,\"runtime_state_created\":false}},\"privacy_boundary\":\"bounded_codes_only_no_raw_payloads\",\"next_action\":\"resolve_preflight_blockers_then_rerun_steward_review\"}}}}",
+        "{{\"author_workflow_steward_review_preview\":{{\"schema_version\":\"workflowos.dev/v0\",\"mode\":\"author_workflow_steward_review_preview\",\"status\":\"review_blocked\",\"draft_path\":\"{}\",\"candidate_workflow_id\":\"{}\",\"preflight_status\":\"blocked\",\"blockers\":{},\"warnings\":{},\"validation_error_codes\":{},\"remediation\":{},\"draft_review_boundary\":\"{}\",\"non_mutation\":{{\"files_written\":false,\"workflow_registered\":false,\"workflow_promoted\":false,\"approval_persisted\":false,\"commands_executed\":false,\"providers_called\":false,\"runtime_state_created\":false}},\"privacy_boundary\":\"bounded_codes_only_no_raw_payloads\",\"next_action\":\"resolve_preflight_blockers_then_rerun_steward_review\"}}}}",
         json_escape(&draft.display().to_string()),
         json_escape(candidate_workflow_id.as_str()),
         json_string_array_dynamic(blockers),
         json_string_array_dynamic(warnings),
         json_string_array_dynamic(validation_error_codes),
+        author_workflow_remediation_json(blockers),
+        json_escape(DRAFT_REVIEW_BOUNDARY),
     )
 }
 

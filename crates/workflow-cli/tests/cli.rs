@@ -3118,6 +3118,8 @@ fn author_workflow_preflight_blocks_incomplete_generated_draft_without_mutation(
         ],
     );
     assert!(write.status.success(), "{}", stderr(&write));
+    let draft_path = "workflows/drafts/repo-implementation.workflow.yml";
+    let original = fs::read(project.path().join(draft_path)).expect("generated draft bytes");
 
     let preflight = workflow_os(
         &project,
@@ -3142,12 +3144,171 @@ fn author_workflow_preflight_blocks_incomplete_generated_draft_without_mutation(
     assert!(out.contains("steps_missing"));
     assert!(out.contains("validation_error:validation.workflow.triggers_missing"));
     assert!(out.contains("validation_error:validation.workflow.steps_missing"));
+    for field in [
+        "id",
+        "owner.owning_team, owner.maintainer",
+        "owner.escalation_contact",
+        "triggers",
+        "steps",
+        "owner.lifecycle_status, disabled_by_default",
+        "audit_requirements",
+    ] {
+        assert!(
+            out.contains(&format!("remediation: {field}:")),
+            "missing {field}: {out}"
+        );
+    }
+    assert!(out.contains("draft_review_boundary: Keep edits in workflows/drafts/"));
+    assert_eq!(out.matches("remediation: steps:").count(), 1);
     assert!(out.contains("files_written: false"));
     assert!(out.contains("workflow_registered: false"));
     assert!(out.contains("workflow_promoted: false"));
     assert!(out.contains("runtime_state_created: false"));
     assert!(stderr(&preflight).contains("cli.workflow_authoring.preflight_blocked"));
+    assert_eq!(
+        fs::read(project.path().join(draft_path)).expect("unchanged draft bytes"),
+        original
+    );
     assert!(!project.state_root().exists());
+}
+
+#[test]
+#[allow(clippy::too_many_lines)]
+fn author_workflow_cold_draft_remediation_reaches_review_without_activation() {
+    let project = TestProject::new("author-workflow-cold-draft-remediation");
+    assert!(workflow_os(&project, &["init-repo-governance"])
+        .status
+        .success());
+    let draft_path = "workflows/drafts/repo-implementation.workflow.yml";
+    let draft = project.path().join(draft_path);
+    assert!(workflow_os(
+        &project,
+        &[
+            "author",
+            "workflow",
+            "--from-recommendation",
+            "first_run.repo_implementation",
+            "--output",
+            draft_path
+        ]
+    )
+    .status
+    .success());
+    let generated = fs::read_to_string(&draft).expect("generated draft text");
+    let with_private_value = generated.replace(
+        "display_name:",
+        "# Private marker: private-project-value-not-for-output\ndisplay_name:",
+    );
+    assert_ne!(generated, with_private_value);
+    project.write(draft_path, &with_private_value);
+    let preflight_args = [
+        "--json",
+        "author",
+        "workflow",
+        "preflight",
+        "--draft",
+        draft_path,
+    ];
+    let review_args = [
+        "--json",
+        "author",
+        "workflow",
+        "steward-review",
+        "--draft",
+        draft_path,
+        "--decision",
+        "needs-changes",
+        "--reviewer",
+        "user/workflow-steward",
+        "--reason",
+        "review recurring procedure only",
+    ];
+    let preflight = workflow_os(&project, &preflight_args);
+    let review = workflow_os(&project, &review_args);
+    assert!(!preflight.status.success());
+    assert!(!review.status.success());
+    let preflight_output = stdout(&preflight);
+    let review_output = stdout(&review);
+    assert!(!preflight_output.contains("private-project-value-not-for-output"));
+    assert!(!review_output.contains("private-project-value-not-for-output"));
+    let preflight: serde_json::Value =
+        serde_json::from_str(&preflight_output).expect("blocked preflight JSON");
+    let review: serde_json::Value =
+        serde_json::from_str(&review_output).expect("blocked review JSON");
+    let preflight = &preflight["author_workflow_promotion_preflight"];
+    let review = &review["author_workflow_steward_review_preview"];
+    assert_eq!(preflight["status"], "promotion_blocked");
+    assert_eq!(review["status"], "review_blocked");
+    assert_eq!(preflight["remediation"], review["remediation"]);
+    assert_eq!(preflight["blockers"], review["blockers"]);
+    assert_eq!(
+        preflight["draft_review_boundary"],
+        review["draft_review_boundary"]
+    );
+    let hints = preflight["remediation"]
+        .as_array()
+        .expect("remediation array");
+    assert_eq!(hints.len(), 7);
+    assert!(hints
+        .iter()
+        .any(|hint| hint["field"] == "audit_requirements"));
+    assert!(hints
+        .iter()
+        .any(|hint| hint["field"] == "owner.lifecycle_status, disabled_by_default"));
+    assert_eq!(
+        fs::read_to_string(&draft).expect("unchanged draft text"),
+        with_private_value
+    );
+    assert!(!project.state_root().exists());
+
+    // Represents explicit author edits following the field guidance, not CLI auto-fill.
+    write_promotable_workflow_draft(&project);
+    let completed = fs::read(&draft).expect("completed draft bytes");
+    let preflight = workflow_os(&project, &preflight_args);
+    assert!(preflight.status.success(), "{}", stderr(&preflight));
+    let result: serde_json::Value =
+        serde_json::from_str(&stdout(&preflight)).expect("passing preflight JSON");
+    assert_eq!(
+        result["author_workflow_promotion_preflight"]["remediation"],
+        serde_json::json!([])
+    );
+    let review = workflow_os(&project, &review_args);
+    assert!(review.status.success(), "{}", stderr(&review));
+    let result: serde_json::Value = serde_json::from_str(&stdout(&review)).expect("review JSON");
+    let review = &result["author_workflow_steward_review"];
+    assert_eq!(review["status"], "not_authorized");
+    assert_eq!(review["boundary"]["approval_persisted"], false);
+    assert_eq!(review["boundary"]["workflow_promoted"], false);
+    assert_eq!(fs::read(&draft).expect("reviewed draft bytes"), completed);
+    assert!(!project
+        .path()
+        .join("workflows/repo-implementation.workflow.yml")
+        .exists());
+    assert!(!project.path().join(".workflow-os/catalog").exists());
+    assert!(!project.state_root().exists());
+    assert!(workflow_os(&project, &["validate"]).status.success());
+    let status = workflow_os(
+        &project,
+        &[
+            "--json",
+            "author",
+            "workflow",
+            "draft-status",
+            "--draft",
+            draft_path,
+        ],
+    );
+    assert!(status.status.success());
+    let status: serde_json::Value =
+        serde_json::from_str(&stdout(&status)).expect("draft status JSON");
+    assert_eq!(
+        status["author_workflow_draft_status"]["status"],
+        "active_candidate"
+    );
+    assert!(status["author_workflow_draft_status"]["status_meaning"]
+        .as_str()
+        .expect("draft status meaning")
+        .contains("Inactive authoring candidate"));
 }
 
 #[test]
@@ -3330,6 +3491,7 @@ fn author_workflow_draft_status_reports_unpromoted_candidate_without_mutation() 
     let out = stdout(&status);
     assert!(out.contains("mode: author_workflow_draft_status"));
     assert!(out.contains("status: active_candidate"));
+    assert!(out.contains("status_meaning: Inactive authoring candidate"));
     assert!(out.contains("draft_path: workflows/drafts/repo-implementation.workflow.yml"));
     assert!(out.contains("active_workflow_path: workflows/repo-implementation.workflow.yml"));
     assert!(out.contains("candidate_workflow_id: local/repo-implementation"));
@@ -5039,6 +5201,8 @@ fn author_workflow_steward_review_blocks_failed_preflight_without_review() {
     assert!(!review.status.success());
     let out = stdout(&review);
     assert!(out.contains("status: review_blocked"));
+    assert!(out.contains("remediation: steps:"));
+    assert!(out.contains("draft_review_boundary: Keep edits in workflows/drafts/"));
     assert!(out.contains("workflow_id_still_draft_namespace"));
     assert!(out.contains("steps_missing"));
     assert!(out.contains("workflow_promoted: false"));
