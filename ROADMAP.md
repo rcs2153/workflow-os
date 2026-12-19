@@ -86,7 +86,7 @@ phase` language does not supersede the active queue.
 
 | Stage | Status |
 | --- | --- |
-| Now | Prepare the quiet maintainer cohort on the [admitted patched preview.2 pair](docs/release/0.4.0-preview.2_EXACT_PAIR_ADMISSION.md). The previously [published preview.1](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#verified-public-downloads) remains historically verified but has an affected dependency; use the new pair only after the separate release decision and public download verification. Human first-use is unmeasured. |
+| Now | Prepare the quiet maintainer cohort on the [published and anonymously verified patched preview.2 pair](docs/release/0.4.0-preview.2_PUBLICATION.md). The previously [published preview.1](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#verified-public-downloads) remains historically verified but has an affected dependency. Outreach remains separately authorized; human first-use is unmeasured. |
 | Next | Review first-use evidence before considering a separate announcement. Return to the [finite cross-harness proof](#cross-harness-exit-criteria) and scoped v1 decision in active-queue order. The intended-host gate remains unmet. |
 | After Scoped V1 Decision | [Authority Continuation Profile Phases 1–3](#post-v1-authority-continuation-tranche), then the first bounded cross-host proof. |
 | Later | Terminal proof, federation, comparative evaluation, reasoning lineage, and [broader runtime and provider work](#later-strategic-capabilities). |
@@ -178,7 +178,7 @@ See the [release evidence rules](docs/release/0.4.0-preview.1_RELEASE_SCOPE_DECI
 
 | Item | Status and exact remaining gate | Decision authority | Evidence | Updated | Exit |
 | --- | --- | --- | --- | --- | --- |
-| P0 bounded local developer preview | **Patched preview.2 pair `52528f2` admitted for the local scope.** The earlier `.1` pair `7c5e5801` remains published and historically verified; its dependency remediation is in the new candidate, not the published bytes. Keep the cohort invitation on hold until the separate release decision and public download verification. | Delegated maintainer owns evidence and preparation; release execution, external outreach and announcement require separately scoped authority. | [Exact preview.2 admission](docs/release/0.4.0-preview.2_EXACT_PAIR_ADMISSION.md), [preview.1 public download evidence](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#verified-public-downloads) | 2026-12-18 | Verify patched public downloads after authorized release; collect human first-use cohort evidence before considering broader announcement. |
+| P0 bounded local developer preview | **Patched preview.2 pair `52528f2` published and anonymously verified.** Four exact assets matched; the earlier `.1` tag and assets remain unchanged. Prepare the quiet cohort using `.2`; keep outreach separately authorized. | Delegated maintainer owns evidence, preparation and [bounded preview-publication decisions](docs/release/0.4.0-preview.2_PUBLICATION.md#standing-delegated-preview-publication) after all gates pass; external outreach and announcement remain separate. | [Exact preview.2 admission](docs/release/0.4.0-preview.2_EXACT_PAIR_ADMISSION.md), [public download evidence](docs/release/0.4.0-preview.2_PUBLICATION.md#verified-public-downloads) | 2026-12-18 | Collect human first-use cohort evidence before considering broader announcement. |
 | P0 cross-harness authoritative continuation | **Offline hold and cleanup verified; intended-host qualification remains open.** Verify the preboot/NAT boundary and attributable outside capture, bind trusted time and external generation custody, then measure no-dispatch behavior under a separate scoped decision. | Host operator supplies and owns the boundary evidence; independent reviewer assesses it; delegated maintainer records the governed decision. A live sandbox action needs its own exact-target grant. | [Attended offline hold and cleanup](docs/implementation-plans/live-sandbox-continuation-admission-plan.md#attended-offline-hold-and-cleanup) and [milestone plan](docs/implementation-plans/cross-harness-authoritative-continuation-milestone-plan.md) | 2026-12-07 | All [exit criteria](#cross-harness-exit-criteria) are evidenced on the declared boundary, including independent reconstruction. |
 | Scoped v1 decision | **Queued, not declared.** Review the completed proof and decide whether the local kernel plus one supported consequential handoff is the v1 contract. | Maintainer and release decision authority, informed by independent evidence. | [Current Product Contract](docs/user-guide/current-product-contract.md) and [closed local evaluation](#closed-evaluation-findings) | 2026-11-16 | Record the supported contract and enter release hardening, or name the remaining non-negotiable criteria before adding work. |
 
@@ -285,16 +285,21 @@ nested harnesses, and production hosting remain later work.
 
 ### Separate Release Lane
 
-The exact `v0.4.0-preview.1` pair from `7c5e5801` is published as a GitHub
-prerelease. The [verified public downloads](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#verified-public-downloads)
-record both native archives and their checksums.
+The exact patched `v0.4.0-preview.2` pair from `52528f2` is published as a
+GitHub prerelease. Its [verified public downloads](docs/release/0.4.0-preview.2_PUBLICATION.md#verified-public-downloads)
+record both native archives and checksums. The earlier `v0.4.0-preview.1`
+pair from `7c5e5801` remains published with its historical
+[verified downloads](docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#verified-public-downloads).
 
 The [release-state record](docs/release/0.4.0-preview.1_RELEASE_STATE.json)
 keeps `publication_authorized: false` because recording a completed
 publication does not grant another transition. The earlier `e3c0a3ad`
 candidate remains historical evidence for that source only. Registry
 publication, outreach, announcement, and any new release require separate
-scoped decisions. Follow the [Active Delivery Queue](#active-delivery-queue)
+scoped decisions. The owner has [delegated satisfied preview-publication
+decisions](docs/release/0.4.0-preview.2_PUBLICATION.md#standing-delegated-preview-publication)
+to the maintainer; the release gate and all validation requirements remain.
+Follow the [Active Delivery Queue](#active-delivery-queue)
 for the pending cohort evidence and product work.
 
 ## Product Delivery Evidence And History
