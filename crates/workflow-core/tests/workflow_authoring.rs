@@ -70,6 +70,14 @@ fn approved_preflight_passing_draft_authorizes_future_promotion_without_mutation
         result.card().approval_allows(),
         "future promotion of this exact unchanged draft through a separately implemented promotion step"
     );
+    assert!(result
+        .card()
+        .approval_does_not_allow()
+        .starts_with("file movement,"));
+    assert_eq!(
+        result.card().next_action(),
+        "future_active_promotion_may_proceed_if_draft_unchanged"
+    );
 
     let boundary = result.boundary();
     assert!(!boundary.files_written);
@@ -100,6 +108,26 @@ fn non_approval_decisions_do_not_authorize_promotion() -> TestResult {
             WorkflowDraftStewardReviewAuthorization::NotAuthorized
         );
         assert_eq!(result.decision(), decision);
+        assert_eq!(
+            result.card().approval_allows(),
+            "none; this decision grants no future promotion authority"
+        );
+        assert!(result
+            .card()
+            .approval_does_not_allow()
+            .starts_with("future promotion, file movement,"));
+        assert_eq!(
+            result.card().next_action(),
+            "keep_draft_inactive_until_steward_decision_changes"
+        );
+        let boundary = result.boundary();
+        assert!(!boundary.files_written);
+        assert!(!boundary.workflow_registered);
+        assert!(!boundary.workflow_promoted);
+        assert!(!boundary.approval_persisted);
+        assert!(!boundary.runtime_state_created);
+        assert!(!boundary.commands_executed);
+        assert!(!boundary.providers_called);
     }
 
     Ok(())

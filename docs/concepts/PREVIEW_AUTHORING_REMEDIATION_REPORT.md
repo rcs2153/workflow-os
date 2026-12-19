@@ -56,6 +56,29 @@ the next action to keep the draft inactive. Treat as a separate scoped
 approval-disclosure correction before claiming reliable review UX. Do not
 change the authorization gate or treat this text as permission to promote.
 
+### Separate Disclosure Correction
+
+The subsequent bounded phase derives both approval disclosure strings from
+the existing typed authorization. Approved review retains its conditional
+future-promotion wording. `Denied`, `NeedsChanges`, and `Deferred` now
+explicitly grant no future promotion authority and list future promotion
+among prohibited actions. The decision, promotion gate, and persistence
+semantics did not change.
+
+All seven Core authoring tests and all 68 focused CLI authoring tests passed
+after the correction. The CLI tests inspect text and JSON for all three
+non-authorizing decisions, ensure unchanged draft bytes and absent active,
+catalog and runtime state, and retain the existing approved-review tests.
+The same documented-example fixture was rerun with all three decisions:
+each returned `not_authorized`, `approval_allows` none, and explicit
+prohibition of future promotion. No state was activated.
+
+This phase was `dg/blocker`, run `run-1797669675282069000-2`, approval
+`approval/run-1797669675282069000-2/fix-approved`, presentation
+`presentation/4d0251b4146bed10`, granted under delegated maintainer authority.
+The observed discrepancy and correction concern source; neither changes
+preview.2's already published binaries.
+
 ## Governance
 
 `dg/blocker`, run `run-1797669384490313000-2`, approval

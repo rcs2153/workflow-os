@@ -150,6 +150,9 @@ of the normal active loader during review.
 Run the same preflight command again. A passing preflight is only a structural
 readiness result. Use `steward-review` without persistence with the actual
 reviewer and their actual decision, including `needs-changes` when appropriate.
+Current source review output explicitly says that `denied`, `needs-changes`
+and `deferred` grant no future promotion authority. Only an actual approved
+decision can disclose authority for a separately controlled promotion.
 The draft remains unchanged by either command; no active file, approval,
 catalog record, execution, or provider interaction is created. If a required
 skill, policy, evidence obligation, or authority is unclear, stop the review

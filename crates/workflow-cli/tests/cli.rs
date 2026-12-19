@@ -3277,6 +3277,10 @@ fn author_workflow_cold_draft_remediation_reaches_review_without_activation() {
     let result: serde_json::Value = serde_json::from_str(&stdout(&review)).expect("review JSON");
     let review = &result["author_workflow_steward_review"];
     assert_eq!(review["status"], "not_authorized");
+    assert_eq!(
+        review["approval_allows"],
+        "none; this decision grants no future promotion authority"
+    );
     assert_eq!(review["boundary"]["approval_persisted"], false);
     assert_eq!(review["boundary"]["workflow_promoted"], false);
     assert_eq!(fs::read(&draft).expect("reviewed draft bytes"), completed);
@@ -5137,29 +5141,64 @@ fn author_workflow_steward_review_non_authorizing_decision_stays_preview_only() 
     assert!(init.status.success(), "{}", stderr(&init));
     write_promotable_workflow_draft(&project);
 
-    let review = workflow_os(
-        &project,
-        &[
+    let draft = "workflows/drafts/repo-implementation.workflow.yml";
+    let original = fs::read(project.path().join(draft)).expect("original draft bytes");
+    for (decision, label) in [
+        ("needs-changes", "needs_changes"),
+        ("denied", "denied"),
+        ("deferred", "deferred"),
+    ] {
+        let args = [
             "author",
             "workflow",
             "steward-review",
             "--draft",
-            "workflows/drafts/repo-implementation.workflow.yml",
+            draft,
             "--decision",
-            "needs-changes",
+            decision,
             "--reviewer",
             "user/workflow-steward",
             "--reason",
-            "bounded changes requested",
-        ],
+            "bounded non-authorizing review",
+        ];
+        let review = workflow_os(&project, &args);
+        assert!(review.status.success(), "{}", stderr(&review));
+        let out = stdout(&review);
+        assert!(out.contains("status: not_authorized"));
+        assert!(out.contains(&format!("decision: {label}")));
+        assert!(out
+            .contains("approval_allows: none; this decision grants no future promotion authority"));
+        assert!(out.contains("approval_does_not_allow: future promotion, file movement,"));
+        assert!(out.contains("next_action: keep_draft_inactive_until_steward_decision_changes"));
+        assert!(out.contains("workflow_promoted: false"));
+        let mut json_args = vec!["--json"];
+        json_args.extend_from_slice(&args);
+        let review = workflow_os(&project, &json_args);
+        assert!(review.status.success(), "{}", stderr(&review));
+        let value: serde_json::Value = serde_json::from_str(&stdout(&review)).expect("review JSON");
+        let card = &value["author_workflow_steward_review"];
+        assert_eq!(card["decision"], label);
+        assert_eq!(card["status"], "not_authorized");
+        assert_eq!(
+            card["approval_allows"],
+            "none; this decision grants no future promotion authority"
+        );
+        assert!(card["approval_does_not_allow"]
+            .as_str()
+            .expect("prohibitions")
+            .starts_with("future promotion, file movement,"));
+        assert_eq!(card["boundary"]["workflow_promoted"], false);
+        assert_eq!(card["boundary"]["approval_persisted"], false);
+    }
+    assert_eq!(
+        fs::read(project.path().join(draft)).expect("unchanged draft bytes"),
+        original
     );
-
-    assert!(review.status.success(), "{}", stderr(&review));
-    let out = stdout(&review);
-    assert!(out.contains("status: not_authorized"));
-    assert!(out.contains("decision: needs_changes"));
-    assert!(out.contains("next_action: keep_draft_inactive_until_steward_decision_changes"));
-    assert!(out.contains("workflow_promoted: false"));
+    assert!(!project
+        .path()
+        .join("workflows/repo-implementation.workflow.yml")
+        .exists());
+    assert!(!project.path().join(".workflow-os/catalog").exists());
     assert!(!project.state_root().exists());
 }
 
