@@ -1,0 +1,78 @@
+{
+  "source": "52528f2ac34a2f9da322680276a83722a1ce5071",
+  "previous_tag_source": "7c5e58012c5861637f0527716ecb358e83e7288b",
+  "verified_at": "2026-12-19T07:58:45.000Z",
+  "release": {
+    "id": 488891899,
+    "tag_name": "v0.4.0-preview.2",
+    "draft": false,
+    "prerelease": true,
+    "html_url": "https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.2",
+    "published_at": "2026-12-19T07:58:34Z",
+    "assets": [
+      {
+        "id": 904998646,
+        "name": "workflow-os-v0.4.0-preview.2-aarch64-apple-darwin.tar.gz",
+        "size": 5769827,
+        "digest": "sha256:8d04d4624247f64371601e99432071ef5ae5f7dc81109772180e1e07f3a728de",
+        "state": "uploaded",
+        "browser_download_url": "https://github.com/rcs2153/workflow-os/releases/download/v0.4.0-preview.2/workflow-os-v0.4.0-preview.2-aarch64-apple-darwin.tar.gz"
+      },
+      {
+        "id": 904998748,
+        "name": "workflow-os-v0.4.0-preview.2-aarch64-apple-darwin.tar.gz.sha256",
+        "size": 123,
+        "digest": "sha256:9414c5efcd1cd0e33fd2925661b551155ff2f4bd7fee81571387e568b7ba2bba",
+        "state": "uploaded",
+        "browser_download_url": "https://github.com/rcs2153/workflow-os/releases/download/v0.4.0-preview.2/workflow-os-v0.4.0-preview.2-aarch64-apple-darwin.tar.gz.sha256"
+      },
+      {
+        "id": 904998778,
+        "name": "workflow-os-v0.4.0-preview.2-x86_64-unknown-linux-musl.tar.gz",
+        "size": 6417285,
+        "digest": "sha256:c4eb66b83d9a51f0c6adfa435f3e28913b3af6c0cbad047c27d49b4f9dc754b9",
+        "state": "uploaded",
+        "browser_download_url": "https://github.com/rcs2153/workflow-os/releases/download/v0.4.0-preview.2/workflow-os-v0.4.0-preview.2-x86_64-unknown-linux-musl.tar.gz"
+      },
+      {
+        "id": 904998840,
+        "name": "workflow-os-v0.4.0-preview.2-x86_64-unknown-linux-musl.tar.gz.sha256",
+        "size": 128,
+        "digest": "sha256:cfc8426af9a26edb4f2d94c679c2402e908b5ee07f5d87db433b2e1971cb4b71",
+        "state": "uploaded",
+        "browser_download_url": "https://github.com/rcs2153/workflow-os/releases/download/v0.4.0-preview.2/workflow-os-v0.4.0-preview.2-x86_64-unknown-linux-musl.tar.gz.sha256"
+      }
+    ]
+  },
+  "downloads": [
+    {
+      "name": "workflow-os-v0.4.0-preview.2-aarch64-apple-darwin.tar.gz",
+      "size": 5769827,
+      "digest": "sha256:8d04d4624247f64371601e99432071ef5ae5f7dc81109772180e1e07f3a728de",
+      "url": "https://github.com/rcs2153/workflow-os/releases/download/v0.4.0-preview.2/workflow-os-v0.4.0-preview.2-aarch64-apple-darwin.tar.gz",
+      "status": 200
+    },
+    {
+      "name": "workflow-os-v0.4.0-preview.2-aarch64-apple-darwin.tar.gz.sha256",
+      "size": 123,
+      "digest": "sha256:9414c5efcd1cd0e33fd2925661b551155ff2f4bd7fee81571387e568b7ba2bba",
+      "url": "https://github.com/rcs2153/workflow-os/releases/download/v0.4.0-preview.2/workflow-os-v0.4.0-preview.2-aarch64-apple-darwin.tar.gz.sha256",
+      "status": 200
+    },
+    {
+      "name": "workflow-os-v0.4.0-preview.2-x86_64-unknown-linux-musl.tar.gz",
+      "size": 6417285,
+      "digest": "sha256:c4eb66b83d9a51f0c6adfa435f3e28913b3af6c0cbad047c27d49b4f9dc754b9",
+      "url": "https://github.com/rcs2153/workflow-os/releases/download/v0.4.0-preview.2/workflow-os-v0.4.0-preview.2-x86_64-unknown-linux-musl.tar.gz",
+      "status": 200
+    },
+    {
+      "name": "workflow-os-v0.4.0-preview.2-x86_64-unknown-linux-musl.tar.gz.sha256",
+      "size": 128,
+      "digest": "sha256:cfc8426af9a26edb4f2d94c679c2402e908b5ee07f5d87db433b2e1971cb4b71",
+      "url": "https://github.com/rcs2153/workflow-os/releases/download/v0.4.0-preview.2/workflow-os-v0.4.0-preview.2-x86_64-unknown-linux-musl.tar.gz.sha256",
+      "status": 200
+    }
+  ],
+  "publication_authorized": false
+}

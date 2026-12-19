@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 
 const releaseStatePath = "docs/release/0.4.0-preview.1_RELEASE_STATE.json";
 const preparationPath = "docs/release/0.4.0-preview.2_CANDIDATE_PREPARATION.json";
+const admissionPath = "docs/release/0.4.0-preview.2_ADMITTED_PAIR.json";
+const publicationPath = "docs/release/0.4.0-preview.2_PUBLICATION_RECORD.json";
 const checklistPath = "docs/release/0.4.0-preview.1_RELEASE_CHECKLIST.md";
 const candidateReportPath = "docs/concepts/0.4.0-preview.1_NATIVE_CANDIDATE_PRODUCTION_REPORT.md";
 const transferReportPath = "docs/concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md";
@@ -79,6 +81,19 @@ export function validatePublicReleaseDownloads({ state, release, tagCommit }) {
           !isPositiveInteger(asset?.size) || (size !== undefined && asset.size !== size) ||
           asset.digest !== `sha256:${digest}`) {
         errors.push(`public release asset ${name} is missing, incomplete, or does not match the candidate`);
+      }
+    }
+  }
+  if (state.expected_assets !== undefined) {
+    if (!Array.isArray(state.expected_assets) || state.expected_assets.length !== assets.size ||
+        new Set(state.expected_assets.map((asset) => asset.name)).size !== assets.size) {
+      errors.push("expected asset inventory must enumerate each attached asset exactly once");
+    } else {
+      for (const expected of state.expected_assets) {
+        const actual = assets.get(expected.name);
+        if (!actual || actual.size !== expected.size || actual.digest !== expected.digest) {
+          errors.push(`public release asset ${expected.name} does not match the admitted size and digest`);
+        }
       }
     }
   }
@@ -355,6 +370,71 @@ export function prepareReleaseValidation({ state, packageManifest, preparation }
   return { historicalManifest: { version: expected.supersedes_public_version } };
 }
 
+export function validatePreviewPublication({ historicalState, packageManifest, admission, publication, isAncestor }) {
+  if (admission?.record_kind !== "exact_pair_local_preview_admission" ||
+      admission.version !== packageManifest.version ||
+      admission.admission_decision?.decision !== "admitted_bounded_local_developer_preview" ||
+      admission.admission_decision?.public_release_authority !== false ||
+      admission.publication_authorized !== false ||
+      !isExactCommit(admission.candidate_source_commit) ||
+      !isAncestor(admission.candidate_source_commit) ||
+      !Array.isArray(admission.candidates) ||
+      admission.candidates?.length !== candidateTargets.size ||
+      admission.candidates.some((candidate) => candidate.source_commit !== admission.candidate_source_commit)) {
+    fail(["publication requires the admitted exact source and native pair without reusable publication authority"]);
+  }
+  if (publication?.source !== admission.candidate_source_commit ||
+      publication.previous_tag_source !== historicalState.candidate_source_commit ||
+      publication.publication_authorized !== false ||
+      publication.release?.html_url !== `https://github.com/rcs2153/workflow-os/releases/tag/v${admission.version}` ||
+      typeof publication.release?.published_at !== "string" ||
+      !Number.isFinite(Date.parse(publication?.release?.published_at)) ||
+      typeof publication.verified_at !== "string" ||
+      !Number.isFinite(Date.parse(publication.verified_at)) ||
+      Date.parse(publication.verified_at) < Date.parse(publication.release.published_at) ||
+      !Array.isArray(admission.expected_assets) ||
+      !Array.isArray(publication.downloads)) {
+    fail(["publication record must bind the admitted source, previous tag, completed decision and dated verification"]);
+  }
+  const current = {
+    ...admission,
+    public_download_evidence: {
+      tag_commit: publication.source,
+      observed_at: publication.verified_at,
+      release: publication.release,
+    },
+  };
+  validateRecordedPublicDownloads(current);
+  const downloads = new Map(publication.downloads.map((download) => [download.name, download]));
+  if (downloads.size !== admission.expected_assets.length || downloads.size !== publication.downloads.length) {
+    fail(["anonymous download evidence must enumerate each admitted asset exactly once"]);
+  }
+  for (const asset of admission.expected_assets) {
+    const observed = downloads.get(asset.name);
+    const url = `https://github.com/rcs2153/workflow-os/releases/download/v${admission.version}/${asset.name}`;
+    if (!observed || observed.status !== 200 || observed.url !== url ||
+        publication.release.assets.find((entry) => entry.name === asset.name)?.browser_download_url !== url ||
+        observed.size !== asset.size || observed.digest !== asset.digest) {
+      fail([`anonymous download ${asset.name} does not match the admitted asset`]);
+    }
+  }
+  return current;
+}
+
+export async function loadPublishedPreview(root, historicalState, packageManifest) {
+  const [admission, publication] = await Promise.all([admissionPath, publicationPath].map(async (path) =>
+    JSON.parse(await readFile(resolve(root, path), "utf8")),
+  ));
+  return validatePreviewPublication({
+    historicalState, packageManifest, admission, publication,
+    isAncestor(commit) {
+      return spawnSync("git", ["merge-base", "--is-ancestor", commit, "HEAD"], {
+        cwd: root, stdio: "ignore",
+      }).status === 0;
+    },
+  });
+}
+
 async function run() {
   const args = process.argv.slice(2);
   if (args.length !== 0 && (args.length !== 4 || args[0] !== "--public-release" ||
@@ -402,13 +482,15 @@ async function run() {
   });
 
   console.log(`Release state is consistent for ${state.version}.`);
+  const current = preparation === null ? state : await loadPublishedPreview(root, state, packageManifest);
   if (preparation !== null) {
-    console.log(`Candidate ${packageManifest.version} is preparation-only; publication is not authorized.`);
+    console.log(`Verified recorded public prerelease ${current.version}; no reusable publication authority.`);
   }
   if (args.length > 0) {
     const release = JSON.parse(await readFile(args[1], "utf8"));
-    validatePublicReleaseDownloads({ state, release, tagCommit: args[3] });
-    console.log(`Public release downloads match the exact native candidate pair for ${state.version}.`);
+    const target = release.tag_name === `v${state.version}` ? state : current;
+    validatePublicReleaseDownloads({ state: target, release, tagCommit: args[3] });
+    console.log(`Public release downloads match the exact native candidate pair for ${target.version}.`);
   }
 }
 

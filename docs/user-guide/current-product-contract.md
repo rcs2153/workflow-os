@@ -111,8 +111,8 @@ The hosted API/worker is a single-tenant no-write alpha, not production hosting.
 External writes are limited to explicit GitHub sandbox paths for PR comments and managed draft PRs.
 Side-effect governance is implemented on documented paths; it is not general provider automation.
 
-- **Published developer prerelease:** [`0.4.0-preview.1`](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.1).
-- **Release title:** Continuity of Authority Developer Preview.
+- **Published developer prerelease:** [`0.4.0-preview.2`](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.2).
+- **Release title:** Workflow OS v0.4.0-preview.2.
 - **Release scope:** bounded local onboarding, governed validation/report
   output, approval/denial and durable recovery/replay; see the
   [scope decision](../release/0.4.0-preview.1_RELEASE_SCOPE_DECISION.md).
@@ -124,10 +124,13 @@ Side-effect governance is implemented on documented paths; it is not general pro
   general provider-write product.
 - **Primary audience today:** maintainers, infrastructure engineers, security
   engineers, and teams evaluating governed agent work.
-- **Release evidence:** the old pair remains ineligible; the published
-  replacement has [verified native downloads](../concepts/0.4.0-preview.1_SCOPED_CANDIDATE_TRANSFER_REPORT.md#verified-public-downloads).
-  The quiet maintainer cohort remains pending. Further publication actions
-  and any launch announcement require separate authority. The finite
+- **Release evidence:** the published patched pair has
+  [verified native downloads](../release/0.4.0-preview.2_PUBLICATION.md#verified-public-downloads).
+  The earlier preview.1 remains historical; recommend preview.2 for its
+  dependency remediation. The quiet maintainer cohort remains pending.
+  Further publication actions require separate exact-scope gates under the
+  [standing preview delegation](../release/0.4.0-preview.2_PUBLICATION.md#standing-delegated-preview-publication).
+  Outreach and any launch announcement require separate authorization. The finite
   [cross-harness proof](../../ROADMAP.md#cross-harness-exit-criteria) gates the
   scoped v1 decision, not the local preview by itself.
 

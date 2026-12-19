@@ -55,7 +55,7 @@ not the product category by themselves.
 | Status | What it means |
 | --- | --- |
 | Demonstrated | In an evaluator-built Codex-to-LangGraph handoff, the second harness resumed without transcript authority, denial and authority drift stopped the bounded effect, and a reviewer reconstructed the outcome. The setup used synthetic identities and a simulated ambiguous target. |
-| Current preview scope | Local repo onboarding, governed workflows and approvals, durable state, local validation and WorkReports, and explicit recovery and replay. [`0.4.0-preview.1`](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.1) is a public developer prerelease. |
+| Current preview scope | Local repo onboarding, governed workflows and approvals, durable state, local validation and WorkReports, and explicit recovery and replay. [`0.4.0-preview.2`](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.2) is the current published developer prerelease. |
 | Next bounded proof | [Codex to Claude Desktop](ROADMAP.md#cross-harness-exit-criteria), as distinct authenticated principals, with one authorized disposable effect and reconciliation after interruption without resending. Not yet accepted. |
 | Not shipped | Plug-and-play cross-harness interoperability, cross-domain delegation or federation, production hosting, general provider writes, or production nested harnesses. |
 
@@ -203,7 +203,9 @@ The distinction is deliberate:
 ## Install And Try It
 
 Published preview archives and checksums are available on the
-[GitHub prerelease](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.1) for macOS arm64 and Linux x86-64 musl.
+[GitHub prerelease](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.2) for macOS arm64 and Linux x86-64 musl.
+Use preview.2 rather than preview.1: the newer package includes dependency
+remediation and its [public downloads were verified](docs/release/0.4.0-preview.2_PUBLICATION.md#verified-public-downloads).
 Download the archive and its matching `.sha256` file, verify the checksum,
 and follow the extracted README. The native binaries need neither Rust nor
 Node.js. The older `0.2.0-preview.1` and `0.3.0-preview.1` releases have
