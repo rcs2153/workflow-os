@@ -1,0 +1,88 @@
+{
+  "record_kind": "exact_pair_local_preview_admission",
+  "version": "0.4.0-preview.2",
+  "candidate_source_commit": "52528f2ac34a2f9da322680276a83722a1ce5071",
+  "candidate_ci_run_id": 48019607839,
+  "candidate_python_ci_run_id": 48019607830,
+  "candidates": [
+    {
+      "target": "aarch64-apple-darwin",
+      "source_commit": "52528f2ac34a2f9da322680276a83722a1ce5071",
+      "archive_name": "workflow-os-v0.4.0-preview.2-aarch64-apple-darwin.tar.gz",
+      "archive_sha256": "8d04d4624247f64371601e99432071ef5ae5f7dc81109772180e1e07f3a728de",
+      "binary_sha256": "bd9735d5896c6652ad78a874eee7e47fe7dbe51e1b244451b717bc3eef7e99c0",
+      "workflow_run_id": 50458136141,
+      "workflow_run_attempt": 1,
+      "artifact_id": 17297876816,
+      "storage_artifact_name": "workflow-os-v0.4.0-preview.2-macos-52528f2ac34a2f9da322680276a83722a1ce5071",
+      "artifact_digest_sha256": "63a3bc35d2511f450a13ecb9bb6814f2d1516746b515713b3f2152fdb89e917f",
+      "artifact_expires_at": "2026-12-26T07:13:21Z",
+      "candidate_evidence_sha256": "b3204b6952aa828133bb8262dfde6f157141f0c42ebc5211e2f647613164f718",
+      "downstream_transcript_sha256": "833b4d66606a58ecc37cfbf7e54df741ef0c47e7f5ac03bc4f8884fd9d01b3a9"
+    },
+    {
+      "target": "x86_64-unknown-linux-musl",
+      "source_commit": "52528f2ac34a2f9da322680276a83722a1ce5071",
+      "archive_name": "workflow-os-v0.4.0-preview.2-x86_64-unknown-linux-musl.tar.gz",
+      "archive_sha256": "c4eb66b83d9a51f0c6adfa435f3e28913b3af6c0cbad047c27d49b4f9dc754b9",
+      "binary_sha256": "1855082c07340a40022219b57c3dde4678e00f3ebef2292bfed1f75ab645a632",
+      "workflow_run_id": 50458154207,
+      "workflow_run_attempt": 1,
+      "artifact_id": 17298031147,
+      "storage_artifact_name": "workflow-os-v0.4.0-preview.2-linux-52528f2ac34a2f9da322680276a83722a1ce5071",
+      "artifact_digest_sha256": "c7c439fe458ebdefe4bc173e1c47173cf30e173fc4e5c6d22b7e25ad21da347b",
+      "artifact_expires_at": "2026-12-26T07:12:35Z",
+      "candidate_evidence_sha256": "6a4009f76c15ec692ee7e3c94a11b8ea7a91599adb8ba515376414a5ea173a50",
+      "downstream_transcript_sha256": "dfb46e29a6cd336afd50399f76c9b6d67c8a514c4fac4e9fe18bf6c4afa5b45d"
+    }
+  ],
+  "expected_assets": [
+    {
+      "name": "workflow-os-v0.4.0-preview.2-aarch64-apple-darwin.tar.gz",
+      "size": 5769827,
+      "digest": "sha256:8d04d4624247f64371601e99432071ef5ae5f7dc81109772180e1e07f3a728de"
+    },
+    {
+      "name": "workflow-os-v0.4.0-preview.2-aarch64-apple-darwin.tar.gz.sha256",
+      "size": 123,
+      "digest": "sha256:9414c5efcd1cd0e33fd2925661b551155ff2f4bd7fee81571387e568b7ba2bba"
+    },
+    {
+      "name": "workflow-os-v0.4.0-preview.2-x86_64-unknown-linux-musl.tar.gz",
+      "size": 6417285,
+      "digest": "sha256:c4eb66b83d9a51f0c6adfa435f3e28913b3af6c0cbad047c27d49b4f9dc754b9"
+    },
+    {
+      "name": "workflow-os-v0.4.0-preview.2-x86_64-unknown-linux-musl.tar.gz.sha256",
+      "size": 128,
+      "digest": "sha256:cfc8426af9a26edb4f2d94c679c2402e908b5ee07f5d87db433b2e1971cb4b71"
+    }
+  ],
+  "role_separated_ai_review": "bounded_local_engineering_pass_with_disclosures",
+  "cold_first_use_observation": "report_persisted_draft_review_blocked",
+  "operator_cold_substitution": {
+    "decision": "accepted_exact_pair_cold_first_report_only",
+    "evidence_sha256": "24a204e742de168eb8c8069922b602e7c7c80f723fbade839cbe436b1c8c95a3",
+    "decision_record_sha256": "ce9d57ea372c711940bcde345747326ad5f2c2cf7da4f043c015009c73c1142f",
+    "governance": {
+      "workflow_id": "dg/d",
+      "run_id": "run-1797665638799073000-2",
+      "approval_id": "approval/run-1797665638799073000-2/planning-approved",
+      "presentation_id": "presentation/7e2098b618809813"
+    }
+  },
+  "admission_decision": {
+    "decision": "admitted_bounded_local_developer_preview",
+    "governance": {
+      "workflow_id": "dg/release",
+      "run_id": "run-1797665710218274000-2",
+      "approval_id": "approval/run-1797665710218274000-2/release-approved",
+      "presentation_id": "presentation/d376828d13870946"
+    },
+    "public_release_authority": false
+  },
+  "human_first_use": "unmeasured",
+  "publication_authorized": false,
+  "synthetic_validator_tests": "exact metadata accepted; wrong source, wrong digest, draft and missing asset rejected; no public release observed",
+  "preparation_record_sha256": "63fb46c9c67ebb5b67a398d9620a950678624cbca364e28e20290678da55574d"
+}
