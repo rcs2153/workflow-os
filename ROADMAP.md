@@ -198,6 +198,14 @@ receipt-bearing migration P0 did not reproduce on the shipped binary.
   after staging and activation when authority receipts require the original
   filesystem companion. This does not change migration or JSON behavior or
   alter the already published binaries.
+- **Review disclosure and assisted authoring:** the shipped preview.2 Mac
+  package refused an incomplete draft, then passed after explicit assisted
+  field edits. `needs_changes` returned `not_authorized` alongside
+  contradictory promotion wording. [PR #1031](https://github.com/rcs2153/workflow-os/pull/1031)
+  corrected the wording and field-level guidance in source only; the
+  [released limitation](docs/release/0.4.0-preview.2_PUBLICATION.md#shipped-authoring-review-limitation)
+  remains relevant to the non-persisting pilot. No new human outcome or
+  binary admission follows from this engineering rehearsal.
 
 Use these dispositions before directing the quiet cohort to current source
 guidance. Participant success should include a first real WorkReport and a

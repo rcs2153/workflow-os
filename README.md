@@ -211,6 +211,12 @@ and follow the extracted README. The native binaries need neither Rust nor
 Node.js. The older `0.2.0-preview.1` and `0.3.0-preview.1` releases have
 only GitHub-generated source archives.
 
+**Preview.2 authoring notice:** a non-authorizing steward review can display
+contradictory `approval_allows` wording. `not_authorized` means no promotion
+authority. Keep the draft inactive; do not rely on the conflicting wording
+or proceed to promotion. The [observed limitation and source fix](docs/release/0.4.0-preview.2_PUBLICATION.md#shipped-authoring-review-limitation)
+are recorded separately; the published package does not contain that fix.
+
 With the default archive installation:
 
 ```sh
