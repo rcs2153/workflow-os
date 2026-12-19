@@ -77,6 +77,87 @@ This command is an authoring surface. It is designed to help a maintainer or age
    draft inactive or deciding that it needs changes is valid; none of these
    previews runs a workflow or calls a provider.
 
+## Resolve Preflight Blockers Without Activating The Draft
+
+In current source builds, blocked preflight and blocked steward review print
+field-level `remediation` hints as well as the original blocker codes. JSON
+contains the same bounded fields and advice, not draft contents or secrets.
+The published preview.2 binary still has the earlier blocker-code output.
+
+Edit the candidate only under `workflows/drafts/` and leave the normal
+`workflows/` loader layout unchanged. The `id` and lifecycle are the intended
+future workflow's properties, not permission to register the draft today.
+`draft-status` may say `active_candidate`; this means the draft is eligible
+for authoring review and has no matching active workflow or occupied target,
+not that it is active, executable, approved, or passing preflight.
+
+For example, the following is a schema-shaped review candidate using the
+skill and policies already present in an ordinary `init-repo-governance`
+scaffold. It is not a real implementation handler. Adapt the fields to the
+actual recurring procedure, owner, escalation contact, skill contract, policy,
+approval requirements, and evidence expectations. Never manufacture owner
+identities or use the scaffold skill to claim real work occurred. In a
+disposable fixture, review it at `workflows/drafts/repo-implementation.workflow.yml`:
+
+```yaml
+schema_version: workflowos.dev/v0
+id: local/repo-implementation
+version: v0
+display_name: Repository Implementation Review
+description: Review a proposed recurring implementation procedure.
+owner:
+  owning_team: workflow-stewards
+  maintainer: user/workflow-steward
+  escalation_contact: user/workflow-escalation
+  lifecycle_status: experimental
+autonomy_level: level_1
+disabled_by_default: false
+triggers:
+  - id: manual-start
+    kind: manual
+steps:
+  - id: report
+    skill_ref:
+      id: local/first-run-report
+      version: v0
+    input_mapping:
+      - from:
+          type: literal
+          value: review-procedure-only
+        to: task
+    policy_requirements:
+      - id: local/allow
+    approval_policy:
+      policy:
+        id: default/governed-work
+    terminal_behavior: fail_workflow
+cancellation_behavior: stop
+audit_requirements:
+  required: true
+  events: [RunCreated, RunCompleted]
+observability_requirements:
+  tracing: true
+  latency_tracking: true
+```
+
+`disabled_by_default: false` and the experimental lifecycle above are
+appropriate only for a genuinely intended low-autonomy runnable candidate
+after review and explicit promotion. Do not change those fields merely to
+pass preflight when the workflow ought to remain disabled or when current
+policy forbids execution. The file location is what keeps this example out
+of the normal active loader during review.
+
+Run the same preflight command again. A passing preflight is only a structural
+readiness result. Use `steward-review` without persistence with the actual
+reviewer and their actual decision, including `needs-changes` when appropriate.
+Current source review output explicitly says that `denied`, `needs-changes`
+and `deferred` grant no future promotion authority. Only an actual approved
+decision can disclose authority for a separately controlled promotion.
+The draft remains unchanged by either command; no active file, approval,
+catalog record, execution, or provider interaction is created. If a required
+skill, policy, evidence obligation, or authority is unclear, stop the review
+and resolve it with the responsible maintainer.
+
 ## Usage
 
 ```sh

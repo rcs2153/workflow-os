@@ -384,12 +384,21 @@ pub fn review_workflow_draft_for_promotion(
         } else {
             WorkflowDraftStewardReviewAuthorization::NotAuthorized
         };
-    let next_action =
-        if authorization == WorkflowDraftStewardReviewAuthorization::AuthorizedForPromotion {
-            "future_active_promotion_may_proceed_if_draft_unchanged"
-        } else {
-            "keep_draft_inactive_until_steward_decision_changes"
-        };
+    let (next_action, approval_allows, extra_prohibition) = if authorization
+        == WorkflowDraftStewardReviewAuthorization::AuthorizedForPromotion
+    {
+        (
+                "future_active_promotion_may_proceed_if_draft_unchanged",
+                "future promotion of this exact unchanged draft through a separately implemented promotion step",
+                "",
+            )
+    } else {
+        (
+            "keep_draft_inactive_until_steward_decision_changes",
+            "none; this decision grants no future promotion authority",
+            "future promotion, ",
+        )
+    };
 
     let card = WorkflowDraftStewardReviewCard {
         draft_path: input.draft_path,
@@ -402,8 +411,8 @@ pub fn review_workflow_draft_for_promotion(
         policy_summary: input.policy_summary,
         evidence_report_summary: input.evidence_report_summary,
         side_effect_summary: input.side_effect_summary,
-        approval_allows: "future promotion of this exact unchanged draft through a separately implemented promotion step".to_owned(),
-        approval_does_not_allow: "file movement, workflow registration, runtime execution, command execution, provider calls, side effects, writes, schemas, examples, hosted behavior, or approval of future draft changes".to_owned(),
+        approval_allows: approval_allows.to_owned(),
+        approval_does_not_allow: format!("{extra_prohibition}file movement, workflow registration, runtime execution, command execution, provider calls, side effects, writes, schemas, examples, hosted behavior, or approval of future draft changes"),
         next_action: next_action.to_owned(),
     };
 
