@@ -12,7 +12,10 @@ const requiredFiles = [
   "SECURITY.md",
   "CHANGELOG.md",
   "MAINTAINERS.md",
+  "MANIFESTO.md",
+  "STRATEGY.md",
   "ROADMAP.md",
+  "DELIVERY_HISTORY.md",
   "docs/ENGINEERING_STANDARD.md",
   "docs/PROJECT_CHARTER.md",
   "docs/release/SEMVER.md",
@@ -54,6 +57,17 @@ const productDocuments = new Map(await Promise.all(productSurfacePaths.map(async
 const releaseState = JSON.parse(await readFile(join(root, "docs/release/0.4.0-preview.1_RELEASE_STATE.json"), "utf8"));
 const packageManifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 validateProductSurface(productDocuments, await loadPublishedPreview(root, releaseState, packageManifest));
+
+// Keep the link used by continuation and planning documents unambiguous.
+for (const path of ["ROADMAP.md", "MANIFESTO.md", "STRATEGY.md", "DELIVERY_HISTORY.md"]) {
+  const content = productDocuments.get(path) ?? await readFile(join(root, path), "utf8");
+  const headings = content.match(/^#{1,6} +Active Delivery Queue *\r?$/gim) ?? [];
+  const isRoadmap = path === "ROADMAP.md";
+  if (headings.length !== (isRoadmap ? 1 : 0) ||
+      (!isRoadmap && !content.includes("(ROADMAP.md#active-delivery-queue)"))) {
+    throw new Error(`${path}: only ROADMAP.md may define the Active Delivery Queue; other strategy documents must link to it`);
+  }
+}
 
 for (const file of allFiles) {
   if (!file.endsWith(".md")) {

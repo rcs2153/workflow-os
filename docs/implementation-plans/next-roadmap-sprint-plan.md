@@ -5,7 +5,7 @@ Status: Historical accepted sprint plan; execution has advanced beyond this queu
 This document is retained as phase evidence for the earlier hook-disclosure,
 local-check, and write-prerequisite sprint. It is not the authoritative current
 roadmap sequence. See [Roadmap: Current Status](../../ROADMAP.md#current-status)
-and [Roadmap: Active Phase Queue](../../ROADMAP.md#active-phase-queue) for the
+and [Roadmap: Active Delivery Queue](../../ROADMAP.md#active-delivery-queue) for the
 current implementation lane and next phase.
 
 The original sprint used the self-governed dogfood workflow as its governing
