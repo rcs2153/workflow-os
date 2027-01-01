@@ -107,25 +107,35 @@ def run(args):
         require_pending()
         return answer
 
-    try:
-        kernel.check_approval_context(pending.run_id, pending.approval_id,
-            presentation_id=pending.presentation["presentation_id"])
-        if args.command == "review":
-            contents = snapshot(args.repo)
-            if declaration(contents) != workflow.read_text():
-                raise ValueError("Changed snapshot")
-    except (WorkflowError, OSError, ValueError) as error:
-        issue = error.code if isinstance(error, WorkflowError) else "snapshot missing or changed"
-        can_deny = not isinstance(error, WorkflowError) or issue in RESUME_ERRORS
-        if args.command != "deny" or not can_deny:
+    contents = None
+
+    def preflight(*, denying):
+        nonlocal contents
+        try:
+            kernel.check_approval_context(pending.run_id, pending.approval_id,
+                presentation_id=pending.presentation["presentation_id"])
+            if not denying:
+                current = snapshot(args.repo)
+                if contents is None:
+                    contents = current  # Pin the bytes displayed on the card.
+                if current != contents or declaration(current) != workflow.read_text():
+                    raise ValueError("Changed snapshot")
+        except (WorkflowError, OSError, ValueError) as error:
+            issue = error.code if isinstance(error, WorkflowError) else "snapshot missing or changed"
+            can_deny = not isinstance(error, WorkflowError) or issue in RESUME_ERRORS
             require_pending()
+            if denying and can_deny:
+                return True
             print("Review unavailable:", issue)
             print("Inspect:", command(args, "inspect", pending.run_id))
-            if can_deny:
+            if not denying and can_deny:
                 print("To explicitly deny instead:", command(args, "deny", pending.run_id))
-            return pending
+            return False
+        require_pending()
+        return True
 
-    require_pending()
+    if not preflight(denying=args.command == "deny"):
+        return pending
     if args.command == "review":
         print(json.dumps(pending.presentation, indent=2))
         print("Compare package.json name and version with the package-lock.json root.")
@@ -143,16 +153,19 @@ def run(args):
         raise ValueError("Unknown review action")
     if answer not in ("approve", "deny"):
         return pending
+    denying = answer == "deny"
+    if not preflight(denying=denying):
+        return pending
     reason = prompt("Reason: ")
+    if not preflight(denying=denying):
+        return pending
     if not reason:
         raise ValueError("A decision requires a reason")
-    if answer == "approve":
-        if snapshot(args.repo) != contents:
-            raise ValueError("Inputs changed during review")
+    if not denying:
         kernel.register("local/package-check", "v0", handler)
     return kernel.approve(pending.run_id, pending.approval_id,
         presentation_id=pending.presentation["presentation_id"],
-        actor="user/local-package-reviewer", reason=reason, deny=answer == "deny")
+        actor="user/local-package-reviewer", reason=reason, deny=denying)
 
 
 def main():

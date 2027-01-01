@@ -71,8 +71,15 @@ no decision. After each answer the example inspects the same run again.
 If another reviewer has already decided, it discards the answer and prints
 the observed status and an inspection command. Even `status: completed` with
 exit **3** means the other process finished the work. Inspect that run instead
-of starting another. These reads do not lock the gate while you type; Core
-still checks the submitted decision and may reject a competing update.
+of starting another.
+
+If you choose `approve`, the example checks the original presentation,
+resume context and package bytes again before asking for a reason and
+after you answer. If the inputs changed, it discards the answer, exits
+**3** and prints an inspection command for the same run. It never switches
+the check to the new bytes. Denial still requires a reason but does not
+require the package files. These reads do not lock the gate while you type;
+Core still checks the submitted decision and may reject a competing update.
 
 An explicit denial or failed check exits **1**. A successful check exits **0**.
 A successful `start` or `inspect` can exit **0** for a still-pending run.
@@ -143,6 +150,14 @@ Both decision paths kept their human decision and reason. In the four blocked
 cases, the full event sequence stayed identical to the pending run in each
 trial. This measures redundant prompts, not human time saved or proof of an
 external outcome.
+
+In a separate comparison, changing a file, removing it or changing the
+referenced policy **while the card was open** reduced prompts from two to
+one per case. All three runs retained the original six events and made
+zero checker calls before and after the change. Drift during the reason
+still took two prompts and made zero calls. Explicit denial after file
+drift still took two prompts, recorded eight events and made zero calls.
+Unchanged approval kept both prompts, 14 events and one call.
 
 ## The same fixture agent, without subprocesses
 

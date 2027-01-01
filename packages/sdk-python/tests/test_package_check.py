@@ -254,18 +254,59 @@ print(json.dumps([replay.status, replay.events, replay.outputs, len(calls)]))
         self.assertIn("ApprovalDenied", json.dumps(actual.events))
         self.assertNotIn("SkillInvocationRequested", json.dumps(actual.events))
 
-    def test_change_during_review_does_not_grant(self):
+    def assert_interrupted(self, change, expected_issue, *, during_reason=False):
         pending = self.begin()
+        prompts = []
+
+        def answer(prompt):
+            prompts.append(prompt)
+            if len(prompts) == (2 if during_reason else 1):
+                change()
+            return "approve" if prompt.startswith("Human") else "Synthetic review"
+
+        cmd = shlex.split(example.command(self.args, "review", pending.run_id))
+        output = io.StringIO()
+        with patch.object(sys, "argv", cmd[1:]), patch("builtins.input", side_effect=answer), \
+                redirect_stdout(output), self.assertRaises(SystemExit) as exited:
+            example.main()
+        self.assertEqual(exited.exception.code, 3)
+        self.assertEqual(prompts, ["Human decision [approve/deny/cancel]: "] +
+                         (["Reason: "] if during_reason else []))
+        self.assertIn("Review unavailable: " + expected_issue, output.getvalue())
+        self.assertIn("Inspect: " + example.command(self.args, "inspect", pending.run_id),
+                      output.getvalue())
+        self.assertIn("To explicitly deny instead:", output.getvalue())
+        self.assertNotIn("next_action:", output.getvalue())
+        self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
+        self.calls.assert_not_called()
+
+    def test_changed_input_stops_before_reason(self):
+        self.assert_interrupted(lambda: self.lock.write_text("{}"), "snapshot missing or changed")
+
+    def test_missing_input_stops_before_reason(self):
+        self.assert_interrupted(self.lock.unlink, "snapshot missing or changed")
+
+    def test_changed_policy_stops_before_reason(self):
+        policy = self.work / "project/policies/approval.policy.yml"
+        self.assert_interrupted(
+            lambda: policy.write_text(policy.read_text().replace("description: ", "description: New ")),
+            "executor.approval.resume_context_mismatch")
+
+    def test_changed_input_during_reason_does_not_grant(self):
+        self.assert_interrupted(lambda: self.lock.write_text("{}"), "snapshot missing or changed",
+                                during_reason=True)
+
+    def test_missing_input_while_reading_card_does_not_prevent_refusal(self):
+        self.begin()
 
         def answer(prompt):
             if prompt.startswith("Human"):
-                self.lock.write_text("{}")
-                return "approve"
-            return "Synthetic review"
+                self.lock.unlink()
+                return "deny"
+            return "Input removed"
 
-        with self.assertRaisesRegex(ValueError, "during review"):
-            self.review(answer)
-        self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
+        denied = self.review(answer)
+        self.assertIn("ApprovalDenied", json.dumps(denied.events))
         self.calls.assert_not_called()
 
     def test_substituting_both_declaration_and_file_is_rejected_by_core(self):
@@ -277,16 +318,16 @@ print(json.dumps([replay.status, replay.events, replay.outputs, len(calls)]))
 
     def test_core_rechecks_after_successful_preflight(self):
         pending = self.begin()
+        approve = WorkflowOS.approve
 
-        def answer(prompt):
-            if prompt.startswith("Human"):
-                path = self.work / "project/workflows/check.workflow.yml"
-                path.write_text(path.read_text().replace("Check package", "Inspect package"))
-                return "approve"
-            return "Exercise Core drift check"
+        def change_before_submission(client, *args, **kwargs):
+            path = self.work / "project/workflows/check.workflow.yml"
+            path.write_text(path.read_text().replace("Check package", "Inspect package"))
+            return approve(client, *args, **kwargs)
 
-        with self.assertRaises(WorkflowError) as caught:
-            self.review(answer)
+        with patch.object(WorkflowOS, "approve", change_before_submission), \
+                self.assertRaises(WorkflowError) as caught:
+            self.review(["approve", "Exercise Core drift check"])
         self.assertEqual(caught.exception.code, "executor.approval.workflow_identity_mismatch")
         self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
         self.calls.assert_not_called()
