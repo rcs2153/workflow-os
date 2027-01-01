@@ -98,6 +98,17 @@ class WorkflowOS:
         """Start a declared workflow or inspect/replay the same durable request."""
         return Run._from_native(self._request("run", workflow_id=workflow_id, run_id=run_id))
 
+    def check_approval_context(self, run_id: str, approval_id: str, *, presentation_id: str) -> None:
+        """Check local resume inputs and presentation before asking a human.
+
+        Read-only. Raises WorkflowError on drift. Does not validate external
+        files or callbacks, authorize action, or replace the decision checks.
+        """
+        if self.mode != "local":
+            raise ValueError("Approval context checks require local mode")
+        self._request("check_approval_context", run_id=run_id,
+                      approval_id=approval_id, presentation_id=presentation_id)
+
     def approve(self, run_id: str, approval_id: str, *, presentation_id: str, actor: str,
                 reason: str, deny: bool = False) -> Run:
         """Record an explicit human decision. Do not expose this as a model tool.

@@ -12106,6 +12106,28 @@ fn approval_with_future_or_stale_presentation_proof_fails_closed() {
         .write_approval_presentation_record(&stale_record)
         .expect("stale presentation proof is written");
 
+    for (record, code) in [
+        (
+            &future_record,
+            "approval_presentation_enforcement.decision_time_invalid",
+        ),
+        (
+            &stale_record,
+            "approval_presentation_enforcement.proof_stale",
+        ),
+    ] {
+        let error = executor
+            .check_local_approval_context(
+                &project.request(None).project_root,
+                &approval.run_id,
+                &approval.approval_id,
+                record.presentation_id(),
+                Duration::from_secs(1),
+            )
+            .expect_err("unusable proof must block the prompt");
+        assert_eq!(error.code(), code);
+    }
+
     let future_error = executor
         .decide_approval_with_presentation(LocalApprovalPresentationDecisionRequest {
             approval: project.approval_request(

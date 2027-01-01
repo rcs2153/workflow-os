@@ -38,6 +38,7 @@ pyo3::create_exception!(
 
 type Outputs = Rc<RefCell<Vec<Value>>>;
 type Handlers = Vec<(String, String, Py<PyAny>)>;
+const MAX_PRESENTATION_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -70,6 +71,7 @@ enum Operation {
     Run,
     Approve,
     Inspect,
+    CheckApprovalContext,
 }
 
 fn error(code: &str, message: &str) -> WorkflowOsError {
@@ -124,7 +126,7 @@ fn approval(
         proof: LocalApprovalPresentationProof::PresentationId(ApprovalPresentationId::new(
             required(request.presentation_id.as_deref(), "presentation_id")?,
         )?),
-        max_presentation_age: Some(Duration::from_secs(24 * 60 * 60)),
+        max_presentation_age: Some(MAX_PRESENTATION_AGE),
     })
 }
 
@@ -235,6 +237,19 @@ fn local(request: &Request, handlers: Handlers) -> Result<Value, WorkflowOsError
             .0
         }
         Operation::Approve => executor.decide_approval_with_presentation(approval(request)?)?,
+        Operation::CheckApprovalContext => {
+            executor.check_local_approval_context(
+                &request.project_dir,
+                &WorkflowRunId::new(required(request.run_id.as_deref(), "run_id")?)?,
+                required(request.approval_id.as_deref(), "approval_id")?,
+                &ApprovalPresentationId::new(required(
+                    request.presentation_id.as_deref(),
+                    "presentation_id",
+                )?)?,
+                MAX_PRESENTATION_AGE,
+            )?;
+            return Ok(json!({}));
+        }
         Operation::Inspect => backend.rehydrate_run(&WorkflowRunId::new(required(
             request.run_id.as_deref(),
             "run_id",
@@ -258,7 +273,10 @@ fn local(request: &Request, handlers: Handlers) -> Result<Value, WorkflowOsError
 
 fn open_state(request: &Request, filename: &str) -> Result<SqliteStateBackend, WorkflowOsError> {
     let path = request.state_dir.join(filename);
-    if matches!(request.operation, Operation::Inspect) {
+    if matches!(
+        request.operation,
+        Operation::Inspect | Operation::CheckApprovalContext
+    ) {
         SqliteStateBackend::open_read_only(path)
     } else {
         SqliteStateBackend::open(path)
