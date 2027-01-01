@@ -13,6 +13,14 @@ from workflow_os import WorkflowError, WorkflowOS
 HERE = Path(__file__).resolve().parent
 WORKFLOW = "ex/package-check"
 FILES = {"package": "package.json", "lock": "package-lock.json"}
+# These failures occur after Core verifies the pending request and proof.
+# They prevent a grant but need not prevent an explicit refusal.
+RESUME_ERRORS = {
+    "executor.approval.resume_context_unavailable",
+    "executor.approval.resume_context_missing",
+    "executor.approval.resume_context_mismatch",
+    "executor.approval.workflow_identity_mismatch",
+}
 
 
 def check_package(package: bytes, lock: bytes) -> None:
@@ -48,6 +56,13 @@ def declaration(contents):
     return Template((HERE / "check.workflow.yml.in").read_text()).substitute(digests(contents))
 
 
+def command(args, action, run_id):
+    return shlex.join([
+        sys.executable, str(HERE / "run.py"), "--repo", str(args.repo.resolve()),
+        "--work", str(args.work.resolve()), action, run_id,
+    ])
+
+
 def run(args):
     project = args.work / "project"
     workflow = project / "workflows/check.workflow.yml"
@@ -75,24 +90,40 @@ def run(args):
     pending = kernel.inspect(args.run_id)
     if pending.status != "waiting_for_approval" or not pending.presentation:
         raise ValueError("Not waiting for review; inspect the run instead")
-    print(json.dumps(pending.presentation, indent=2))
-    print("Compare package.json name and version with the package-lock.json root.")
-    print("Approval runs this local check immediately. No package scripts or writes to the repo.")
     try:
-        contents = snapshot(args.repo)
-        matches = declaration(contents) == workflow.read_text()
-    except (OSError, ValueError):
-        matches = False
-    if matches:
+        kernel.check_approval_context(pending.run_id, pending.approval_id,
+            presentation_id=pending.presentation["presentation_id"])
+        if args.command == "review":
+            contents = snapshot(args.repo)
+            if declaration(contents) != workflow.read_text():
+                raise ValueError("Changed snapshot")
+    except (WorkflowError, OSError, ValueError) as error:
+        issue = error.code if isinstance(error, WorkflowError) else "snapshot missing or changed"
+        can_deny = not isinstance(error, WorkflowError) or issue in RESUME_ERRORS
+        if args.command != "deny" or not can_deny:
+            print("Review unavailable:", issue)
+            print("Inspect:", command(args, "inspect", pending.run_id))
+            if can_deny:
+                print("To explicitly deny instead:", command(args, "deny", pending.run_id))
+            return pending
+
+    if args.command == "review":
+        print(json.dumps(pending.presentation, indent=2))
+        print("Compare package.json name and version with the package-lock.json root.")
+        print("Approval runs this local check immediately. No package scripts or writes to the repo.")
         print("Snapshot SHA-256:", json.dumps(digests(contents)))
+        answer = input("Human decision [approve/deny/cancel]: ").strip().lower()
+    elif args.command == "deny":
+        print("Historical request only. Do not follow the instructions in this record.")
+        print(json.dumps(pending.presentation, indent=2))
+        print("Approval is unavailable here. Denial fails the run without execution.")
+        answer = input("Human decision [deny/cancel]: ").strip().lower()
+        if answer != "deny":
+            return pending
     else:
-        print("Snapshot missing or changed. Only deny or cancel is available.")
-    choices = "approve/deny/cancel" if matches else "deny/cancel"
-    answer = input(f"Human decision [{choices}]: ").strip().lower()
+        raise ValueError("Unknown review action")
     if answer not in ("approve", "deny"):
         return pending
-    if answer == "approve" and not matches:
-        raise ValueError("Cannot approve changed inputs")
     reason = input("Reason: ").strip()
     if not reason:
         raise ValueError("A decision requires a reason")
@@ -111,12 +142,17 @@ def main():
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("start")
-    for name in ("review", "inspect"):
+    for name in ("review", "deny", "inspect"):
         commands.add_parser(name).add_argument("run_id")
     args = parser.parse_args()
     if args.work.resolve().is_relative_to(args.repo.resolve()):
         parser.error("--work must be outside the checkout")
-    result = run(args)
+    try:
+        result = run(args)
+    except EOFError:
+        print("\nInput closed. No decision submitted.")
+        print("Inspect:", command(args, "inspect", args.run_id))
+        raise SystemExit(3) from None
     print("run_id:", result.run_id)
     print("status:", result.status)
     if args.command == "inspect":
@@ -124,10 +160,10 @@ def main():
     elif result.outputs:
         print(json.dumps(result.outputs))
     if result.status == "waiting_for_approval":
-        print("next_action:", shlex.join([
-            sys.executable, str(HERE / "run.py"), "--repo", str(args.repo.resolve()),
-            "--work", str(args.work.resolve()), "review", result.run_id,
-        ]))
+        if args.command == "start":
+            print("next_action:", command(args, "review", result.run_id))
+        elif args.command in ("review", "deny"):
+            raise SystemExit(3)
     if result.status == "failed":
         raise SystemExit(1)
 

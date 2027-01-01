@@ -44,8 +44,9 @@ two regular, non-symlink files (up to 4 MiB each), binds their SHA-256
 digests into the workflow and pauses **before** calling the checker. This
 creates declarations and local state under the work directory.
 
-1. Run the printed `next_action` command. Review the complete approval card,
-   action and input hashes. Use `cancel` to leave the decision pending.
+1. Run the printed `next_action` command. If the check is available, review
+   the complete approval card, action and input hashes. Use `cancel` to leave
+   the decision pending.
 2. Choose `approve` or `deny` and provide a reason. Approval invokes the
    checker immediately on the reviewed bytes. Denial ends the run as
    failed without invoking it. A mismatched package also fails, but after
@@ -57,9 +58,31 @@ python "$example" --work "$trial/run" inspect RUN_ID
 ```
 
 Look for one `SkillInvocationSucceeded` in a completed run. Inspection
-does not require the original files or call the checker. If the files
-change before approval, deny or cancel the old request and use a new
-work directory for new inputs. A new start is a new operation, not a retry.
+does not require the original files or call the checker. Check the printed
+status: a return to the shell with `waiting_for_approval` is not completion.
+If inputs are missing or changed, review stops without asking for a decision.
+Inspect the pending run. Restore the exact inputs to retry review, or use the
+separate `deny RUN_ID` command with the same options to explicitly refuse it.
+Use a new work directory for new inputs. A new start is a new operation, not a retry.
+
+For this example, `review` and `deny` exit **3** when the preflight blocks,
+you cancel, or input closes without a decision. No decision was submitted.
+An explicit denial or failed check exits **1**. A successful check exits **0**.
+A successful `start` or `inspect` can exit **0** for a still-pending run.
+Use the printed status and event trail to determine the outcome. The denial-only
+view shows the entire original presentation as historical context. Its original
+instructions are not current actions. You can only deny or cancel in this view.
+If the project cannot validate or the proof is stale, restore valid context
+or seek operator help; do not treat a failed decision as a denial.
+
+Before displaying a prompt, `check_approval_context` reads the pending local
+step, validates its persisted presentation and reconstructs the resume context
+in Core. It does not grant access, invoke a handler, check external facts or
+replace decision-time validation. The example checks the actual files separately.
+The SDK limits presentation age to 24 hours. The workflow's `expires_after`
+is [recorded metadata](../runtime/approvals.md#expiration), **not** an enforced
+30-minute timer. This local example has no identity or revocation service.
+Do not use it where those controls are required.
 
 **What to adapt.** Keep your ordinary function free of SDK types. Declare
 its input and output contract and policy, bind digests in the
@@ -73,7 +96,7 @@ of a repository change.
 
 ### Integration baseline
 
-One developer rehearsal on Apple Silicon with CPython 3.12 and a warm
+Before the read-only preflight, one developer rehearsal on Apple Silicon with CPython 3.12 and a warm
 Cargo cache used six declarative files (135 lines) and a 139-line Python
 runner including the checker, input handling and review UI. Building the
 native wheel took 8 min 57 s; installing that local wheel took 0.25 s.
@@ -92,6 +115,27 @@ glue. These are local measurements, not a latency guarantee,
 a human onboarding time, help count or evidence of repeat use. They
 exclude writing the integration and installing prerequisites. This
 example uses the source SDK, not a feature of the published CLI archive.
+
+### Prompt comparison
+
+Two local runs of the same six synthetic cases used identical declarations,
+policy and package files. A prompt is one call to Python's `input`, including
+the reason. In the baseline, missing and changed files got a cancel response;
+paired drift and policy drift got an attempted grant which Core rejected.
+
+| Case | Prompts before / after | Events before / after | Checker calls before / after |
+| --- | --- | --- | --- |
+| Approve unchanged inputs | 2 / 2 | 14 / 14 | 1 / 1 |
+| Deny unchanged inputs | 2 / 2 | 8 / 8 | 0 / 0 |
+| Missing file | 1 / 0 | 6 / 6 | 0 / 0 |
+| Changed bytes | 1 / 0 | 6 / 6 | 0 / 0 |
+| Change both file and declaration | 2 / 0 | 6 / 6 | 0 / 0 |
+| Referenced policy change | 2 / 0 | 6 / 6 | 0 / 0 |
+
+Both decision paths kept their human decision and reason. In the four blocked
+cases, the full event sequence stayed identical to the pending run in each
+trial. This measures redundant prompts, not human time saved or proof of an
+external outcome.
 
 ## The same fixture agent, without subprocesses
 

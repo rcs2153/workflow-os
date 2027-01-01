@@ -8232,6 +8232,66 @@ where
         self.apply_approval_decision(&project_root, &correlation_id, &run, &approval, decision)
     }
 
+    /// Checks the pending local step's presentation and resume inputs without
+    /// writing projections, deciding the gate, or invoking handlers. For the
+    /// default local path only, not provider or custom-context approvals.
+    /// Success is not a grant. Submit any actual decision through
+    /// `decide_approval_with_presentation`, which checks current state again.
+    ///
+    /// # Errors
+    ///
+    /// Rejects a non-pending step, invalid proof or changed execution context.
+    pub fn check_local_approval_context(
+        &self,
+        project_root: &std::path::Path,
+        run_id: &WorkflowRunId,
+        approval_id: &str,
+        presentation_id: &ApprovalPresentationId,
+        max_age: Duration,
+    ) -> Result<(), WorkflowOsError> {
+        let run = self.backend.rehydrate_run(run_id)?;
+        // event_backed_approval can repair a missing projection. A preview
+        // must only consult the authoritative event history.
+        let approval = run
+            .snapshot
+            .approval_requests
+            .last()
+            .filter(|request| {
+                run.snapshot.status == WorkflowRunStatus::WaitingForApproval
+                    && request.approval_id == approval_id
+                    && request.decision.is_none()
+                    && request.step_id.is_some()
+            })
+            .ok_or_else(|| {
+                executor_error(
+                    WorkflowOsErrorKind::InvalidState,
+                    "executor.approval.not_waiting",
+                    "run is not waiting for this local step approval",
+                )
+            })?;
+        let proof = LocalApprovalPresentationProof::PresentationId(presentation_id.clone());
+        let presentation = self.resolve_approval_presentation_proof(approval, &proof)?;
+        validate_approval_presentation_at(
+            &presentation,
+            approval,
+            Timestamp::now_utc(),
+            Some(max_age),
+        )?;
+        let builder = EventBuilder::from_snapshot(
+            &run.snapshot,
+            approval.correlation_id.clone(),
+            approval.requested_by.clone(),
+        );
+        Self::prepare_resume_execution(
+            project_root,
+            &builder,
+            approval,
+            &ProjectValidationCapability::Default,
+            None,
+        )?;
+        Ok(())
+    }
+
     /// Applies a local approval decision after opt-in durable presentation
     /// proof validation.
     ///
@@ -20137,6 +20197,20 @@ fn validate_approval_presentation_enforcement(
     decision: &ApprovalDecision,
     max_presentation_age: Option<Duration>,
 ) -> Result<(), WorkflowOsError> {
+    validate_approval_presentation_at(
+        presentation,
+        approval,
+        decision.decided_at,
+        max_presentation_age,
+    )
+}
+
+fn validate_approval_presentation_at(
+    presentation: &ApprovalPresentationRecord,
+    approval: &ApprovalRequest,
+    at: Timestamp,
+    max_presentation_age: Option<Duration>,
+) -> Result<(), WorkflowOsError> {
     validate_approval_presentation_for_request(ApprovalPresentationValidationInput {
         presentation,
         approval_request: approval,
@@ -20148,7 +20222,7 @@ fn validate_approval_presentation_enforcement(
         )
     })?;
 
-    if presentation.presented_at() > decision.decided_at {
+    if presentation.presented_at() > at {
         return Err(approval_presentation_enforcement_error(
             "approval_presentation_enforcement.decision_time_invalid",
             "approval-presentation proof must be presented before the approval decision",
@@ -20162,8 +20236,8 @@ fn validate_approval_presentation_enforcement(
                 "approval-presentation proof is stale",
             )
         })?;
-        let proof_age = decision.decided_at.as_offset_date_time()
-            - presentation.presented_at().as_offset_date_time();
+        let proof_age =
+            at.as_offset_date_time() - presentation.presented_at().as_offset_date_time();
         if proof_age > max_age {
             return Err(approval_presentation_enforcement_error(
                 "approval_presentation_enforcement.proof_stale",

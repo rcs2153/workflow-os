@@ -85,6 +85,12 @@ pub(super) fn dispatch(request: &Request) -> Result<Value, WorkflowOsError> {
             "run_id",
         )?)?)?,
         Operation::Validate => return Ok(json!({"valid": true})),
+        Operation::CheckApprovalContext => {
+            return Err(error(
+                "python.fixture.unsupported",
+                "Local approval preflight does not apply to provider fixtures",
+            ))
+        }
     };
     let presentation = if run.snapshot.status == WorkflowRunStatus::WaitingForApproval {
         Some(presentation::persist(

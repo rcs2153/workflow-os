@@ -81,17 +81,48 @@ print(json.dumps([replay.status, replay.events, replay.outputs, len(calls)]))
     def test_changed_bytes_cannot_be_approved_but_missing_file_can_be_denied(self):
         pending = self.begin()
         self.package.write_bytes(self.package.read_bytes() + b"\n")
-        def stale_decision(prompt):
-            self.assertEqual(prompt, "Human decision [deny/cancel]: ")
-            return "approve"
-
-        with self.assertRaisesRegex(ValueError, "changed inputs"):
-            self.review(stale_decision)
-        self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
+        self.assert_unavailable(pending, "snapshot missing or changed")
         self.package.unlink()
+        self.assert_unavailable(pending, "snapshot missing or changed")
+        self.args.command = "deny"
+        self.assertEqual(self.review(["approve"]).events, pending.events)
         denied = self.review(["deny", "Package is gone"])
         self.assertEqual(denied.status, "failed")
         self.assertIn("ApprovalDenied", json.dumps(denied.events))
+        self.calls.assert_not_called()
+
+    def assert_unavailable(self, pending, cause):
+        self.assertEqual(self.review([]).events, pending.events)  # Any prompt fails.
+        self.assertIn(cause, self.output.getvalue())
+        self.assertIn("To explicitly deny instead:", self.output.getvalue())
+        self.assertNotIn("next_action", self.output.getvalue())
+        self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
+        self.calls.assert_not_called()
+
+    def test_policy_drift_does_not_prompt(self):
+        pending = self.begin()
+        policy = self.work / "project/policies/approval.policy.yml"
+        policy.write_text(policy.read_text().replace("description: ", "description: Updated "))
+        self.assert_unavailable(pending, "executor.approval.resume_context_mismatch")
+
+    def test_preflight_is_read_only_and_cannot_be_reused_after_denial(self):
+        pending = self.begin()
+        db = self.work / "state/local.sqlite3"
+        before = db.read_bytes()
+        def check(presentation_id):
+            self.client.check_approval_context(pending.run_id, pending.approval_id,
+                                               presentation_id=presentation_id)
+        proof = pending.presentation["presentation_id"]
+        self.assertIsNone(check(proof))
+        with self.assertRaises(WorkflowError) as missing:
+            check("presentation/not-on-file")
+        self.assertEqual(missing.exception.code, "approval_presentation_enforcement.proof_missing")
+        self.assertEqual(db.read_bytes(), before)
+        self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
+        self.review(["deny", "Stop the check"])
+        with self.assertRaises(WorkflowError) as terminal:
+            check(proof)
+        self.assertEqual(terminal.exception.code, "executor.approval.not_waiting")
         self.calls.assert_not_called()
 
     def test_cancel_preserves_pending_decision(self):
@@ -110,9 +141,58 @@ print(json.dumps([replay.status, replay.events, replay.outputs, len(calls)]))
         command = shlex.split(started.stdout.split("next_action: ", 1)[1])
         self.assertEqual(command[:2], [sys.executable, str(EXAMPLE / "run.py")])
         reviewed = subprocess.run(command, cwd=self.repo, input="cancel\n",
-                                  text=True, capture_output=True, timeout=30, check=True)
+                                  text=True, capture_output=True, timeout=30)
+        self.assertEqual(reviewed.returncode, 3)
         self.assertIn("Snapshot SHA-256:", reviewed.stdout)
         self.assertIn("status: waiting_for_approval", reviewed.stdout)
+
+    def test_closed_input_never_decides_or_reports_success(self):
+        pending = self.begin()
+        for action, answers in (("review", ""), ("review", "approve\n"), ("deny", "deny\n")):
+            with self.subTest(action=action, answers=answers):
+                cmd = shlex.split(example.command(self.args, action, pending.run_id))
+                result = subprocess.run(cmd, input=answers, text=True,
+                                        capture_output=True, timeout=30)
+                self.assertEqual(result.returncode, 3)
+                self.assertIn("No decision submitted", result.stdout)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
+
+    def test_blocked_review_commands_inspect_then_deny_without_grant_prompt(self):
+        pending = self.begin()
+        (self.work / "project/workflows/check.workflow.yml").unlink()
+
+        def invoke(line, answers=""):
+            return subprocess.run(shlex.split(line), input=answers, cwd=self.repo,
+                                  text=True, capture_output=True, timeout=30)
+
+        blocked = invoke(example.command(self.args, "review", pending.run_id))
+        self.assertEqual(blocked.returncode, 3)
+        self.assertNotIn("Human decision", blocked.stdout)
+        self.assertNotIn("next_action", blocked.stdout)
+        commands = dict(line.split(": ", 1) for line in blocked.stdout.splitlines()
+                        if ": " in line)
+        self.assertIn("status: waiting_for_approval", invoke(commands["Inspect"]).stdout)
+        self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
+        deny = commands["To explicitly deny instead"]
+        for answer in ("approve", "cancel"):
+            stopped = invoke(deny, answer + "\n")
+            self.assertEqual(stopped.returncode, 3)
+            self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
+        refused = invoke(deny, "deny\nInput gone\n")
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("status: failed", refused.stdout)
+        header, body = refused.stdout.split("\n", 1)
+        self.assertIn("Historical", header)
+        record, end = json.JSONDecoder().raw_decode(body)
+        self.assertEqual(record, pending.presentation)
+        self.assertIn("Approval is unavailable", body[end:].split("Human decision")[0])
+        self.assertIn("Human decision [deny/cancel]", body[end:])
+        self.assertNotIn("[approve/deny/cancel]", refused.stdout)
+        actual = self.client.inspect(pending.run_id)
+        self.assertEqual(actual.presentation, None)
+        self.assertIn("ApprovalDenied", json.dumps(actual.events))
+        self.assertNotIn("SkillInvocationRequested", json.dumps(actual.events))
 
     def test_change_during_review_does_not_grant(self):
         pending = self.begin()
@@ -133,8 +213,20 @@ print(json.dumps([replay.status, replay.events, replay.outputs, len(calls)]))
         self.lock.write_text("{}")
         path = self.work / "project/workflows/check.workflow.yml"
         path.write_text(example.declaration(example.snapshot(self.repo)))
+        self.assert_unavailable(pending, "executor.approval.workflow_identity_mismatch")
+
+    def test_core_rechecks_after_successful_preflight(self):
+        pending = self.begin()
+
+        def answer(prompt):
+            if prompt.startswith("Human"):
+                path = self.work / "project/workflows/check.workflow.yml"
+                path.write_text(path.read_text().replace("Check package", "Inspect package"))
+                return "approve"
+            return "Exercise Core drift check"
+
         with self.assertRaises(WorkflowError) as caught:
-            self.review(["approve", "Exercise Core drift check"])
+            self.review(answer)
         self.assertEqual(caught.exception.code, "executor.approval.workflow_identity_mismatch")
         self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
         self.calls.assert_not_called()
