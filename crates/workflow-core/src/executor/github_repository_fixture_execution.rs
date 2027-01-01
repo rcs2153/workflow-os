@@ -6,7 +6,22 @@ use super::github_repository_atomic_lifecycle::{
     prepare_atomic_github_repository_metadata_read, GitHubRepositoryAtomicLifecycleInput,
     GitHubRepositoryMetadataAttemptOperation, GitHubRepositoryMetadataAttemptResult,
 };
-use super::*;
+use super::{
+    approval_id, authoritative_execution_activation, fmt,
+    github_repository_metadata_resolved_context_commitment, immutable_continuation_skill,
+    immutable_continuation_workflow, immutable_run_bundle_execution_posture,
+    invocation_idempotency_key, load_validated_project_bundle,
+    persist_or_validate_immutable_run_bundle, trusted_host_admission_suffix,
+    validate_immutable_run_bundle_matches_plan, Action, ActorId, ApprovalDecision,
+    ApprovalDecisionKind, ApprovalRequest, Capability, CorrelationId, EventBuilder, EventLogStore,
+    ExecutionPlan, LocalApprovalDecisionRequest, LocalApprovalPresentationDecisionRequest,
+    LocalExecutionBeforeSkillInvocationCheckpointInputs, LocalExecutionRequest,
+    LocalExecutionWithImmutableRunBundleRequest, LocalExecutor, LocalSkillRegistry,
+    PolicyEffectSet, PolicyEvaluationContext, ProjectValidationCapability, RedactionMetadata,
+    SkillId, SkillInput, SkillInvocationId, SkillOutput, SkillVersion, SpecContentHash, StepId,
+    Timestamp, WorkReportSensitivity, WorkflowOsError, WorkflowRun, WorkflowRunEventKind,
+    WorkflowRunId, WorkflowRunStatus,
+};
 use crate::authorized_execution_continuity_state::internal::{
     trusted_time_observation, ContinuityOperationId, ContinuityReceiptId,
     ContinuityTrustedTimeEpochId, TrustedTimeSourceKind,

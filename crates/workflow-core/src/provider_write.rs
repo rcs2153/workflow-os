@@ -114,83 +114,6 @@ impl GitHubCommentContinuationAction<'_> {
     }
 }
 
-#[cfg(test)]
-#[allow(clippy::expect_used)]
-mod continuation_action_tests {
-    use super::*;
-
-    #[test]
-    fn live_commitment_binds_effect_and_execution_identity_without_exposing_body() {
-        let action = GitHubCommentContinuationAction {
-            run: &WorkflowRunId::new("run-live").expect("run"),
-            step: &StepId::new("comment").expect("step"),
-            bundle_root: &SpecContentHash::from_text("immutable live bundle"),
-            original_actor: &ActorId::new("agent/original").expect("actor"),
-            side_effect: &SideEffectId::new("effect/comment").expect("effect"),
-            target: &GitHubPullRequestCommentTarget::new("example", "sandbox", 7).expect("target"),
-            body: "synthetic continuation body",
-            idempotency_key: &IdempotencyKey::new("comment/run-live").expect("key"),
-            mode: GitHubPullRequestCommentWriteMode::LiveSandbox,
-        };
-        let expected = action.commitment().expect("live action");
-        let label = action.approval_label().expect("approval label");
-        assert!(label.ends_with(expected.as_str()));
-        assert!(!label.contains(action.body));
-        for changed in [
-            GitHubCommentContinuationAction {
-                body: "changed body",
-                ..action
-            },
-            GitHubCommentContinuationAction {
-                target: &GitHubPullRequestCommentTarget::new("example", "sandbox", 8)
-                    .expect("other target"),
-                ..action
-            },
-            GitHubCommentContinuationAction {
-                bundle_root: &SpecContentHash::from_text("different bundle"),
-                ..action
-            },
-            GitHubCommentContinuationAction {
-                idempotency_key: &IdempotencyKey::new("comment/other").expect("other key"),
-                ..action
-            },
-            GitHubCommentContinuationAction {
-                run: &WorkflowRunId::new("run-other").expect("other run"),
-                ..action
-            },
-            GitHubCommentContinuationAction {
-                step: &StepId::new("other").expect("other step"),
-                ..action
-            },
-            GitHubCommentContinuationAction {
-                original_actor: &ActorId::new("agent/replacement").expect("other actor"),
-                ..action
-            },
-            GitHubCommentContinuationAction {
-                side_effect: &SideEffectId::new("effect/other").expect("other effect"),
-                ..action
-            },
-        ] {
-            assert_ne!(
-                changed.commitment().expect("valid changed action"),
-                expected
-            );
-        }
-        for mode in [
-            GitHubPullRequestCommentWriteMode::Fixture,
-            GitHubPullRequestCommentWriteMode::DryRun,
-        ] {
-            assert_eq!(
-                GitHubCommentContinuationAction { mode, ..action }
-                    .commitment()
-                    .expect_err("not live")
-                    .code(),
-                "github_pr_comment_continuation.live_mode_required",
-            );
-        }
-    }
-}
-
 /// Outcome vocabulary for a future GitHub pull request comment write response.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -7581,4 +7504,81 @@ pub fn github_pr_comment_preflight_definition(
         redaction: input.redaction,
         readiness_policy: crate::AdapterWriteReadinessPolicy::local_preview_comments_only(),
     })
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod continuation_action_tests {
+    use super::*;
+
+    #[test]
+    fn live_commitment_binds_effect_and_execution_identity_without_exposing_body() {
+        let action = GitHubCommentContinuationAction {
+            run: &WorkflowRunId::new("run-live").expect("run"),
+            step: &StepId::new("comment").expect("step"),
+            bundle_root: &SpecContentHash::from_text("immutable live bundle"),
+            original_actor: &ActorId::new("agent/original").expect("actor"),
+            side_effect: &SideEffectId::new("effect/comment").expect("effect"),
+            target: &GitHubPullRequestCommentTarget::new("example", "sandbox", 7).expect("target"),
+            body: "synthetic continuation body",
+            idempotency_key: &IdempotencyKey::new("comment/run-live").expect("key"),
+            mode: GitHubPullRequestCommentWriteMode::LiveSandbox,
+        };
+        let expected = action.commitment().expect("live action");
+        let label = action.approval_label().expect("approval label");
+        assert!(label.ends_with(expected.as_str()));
+        assert!(!label.contains(action.body));
+        for changed in [
+            GitHubCommentContinuationAction {
+                body: "changed body",
+                ..action
+            },
+            GitHubCommentContinuationAction {
+                target: &GitHubPullRequestCommentTarget::new("example", "sandbox", 8)
+                    .expect("other target"),
+                ..action
+            },
+            GitHubCommentContinuationAction {
+                bundle_root: &SpecContentHash::from_text("different bundle"),
+                ..action
+            },
+            GitHubCommentContinuationAction {
+                idempotency_key: &IdempotencyKey::new("comment/other").expect("other key"),
+                ..action
+            },
+            GitHubCommentContinuationAction {
+                run: &WorkflowRunId::new("run-other").expect("other run"),
+                ..action
+            },
+            GitHubCommentContinuationAction {
+                step: &StepId::new("other").expect("other step"),
+                ..action
+            },
+            GitHubCommentContinuationAction {
+                original_actor: &ActorId::new("agent/replacement").expect("other actor"),
+                ..action
+            },
+            GitHubCommentContinuationAction {
+                side_effect: &SideEffectId::new("effect/other").expect("other effect"),
+                ..action
+            },
+        ] {
+            assert_ne!(
+                changed.commitment().expect("valid changed action"),
+                expected
+            );
+        }
+        for mode in [
+            GitHubPullRequestCommentWriteMode::Fixture,
+            GitHubPullRequestCommentWriteMode::DryRun,
+        ] {
+            assert_eq!(
+                GitHubCommentContinuationAction { mode, ..action }
+                    .commitment()
+                    .expect_err("not live")
+                    .code(),
+                "github_pr_comment_continuation.live_mode_required",
+            );
+        }
+    }
 }
