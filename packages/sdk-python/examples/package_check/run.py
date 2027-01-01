@@ -23,6 +23,10 @@ RESUME_ERRORS = {
 }
 
 
+class ReviewSuperseded(Exception):
+    """The operator was answering a review that is no longer current."""
+
+
 def check_package(package: bytes, lock: bytes) -> None:
     """Ordinary repository check: no SDK types and no execution of package scripts."""
     manifest = json.loads(package)
@@ -90,6 +94,19 @@ def run(args):
     pending = kernel.inspect(args.run_id)
     if pending.status != "waiting_for_approval" or not pending.presentation:
         raise ValueError("Not waiting for review; inspect the run instead")
+
+    def require_pending():
+        # Both reads are inspections of the same run. Never transfer an answer
+        # to a later gate or reuse the old status after another process decides.
+        current = kernel.inspect(pending.run_id)
+        if current != pending:
+            raise ReviewSuperseded(current.status)
+
+    def prompt(message):
+        answer = input(message).strip()
+        require_pending()
+        return answer
+
     try:
         kernel.check_approval_context(pending.run_id, pending.approval_id,
             presentation_id=pending.presentation["presentation_id"])
@@ -101,30 +118,32 @@ def run(args):
         issue = error.code if isinstance(error, WorkflowError) else "snapshot missing or changed"
         can_deny = not isinstance(error, WorkflowError) or issue in RESUME_ERRORS
         if args.command != "deny" or not can_deny:
+            require_pending()
             print("Review unavailable:", issue)
             print("Inspect:", command(args, "inspect", pending.run_id))
             if can_deny:
                 print("To explicitly deny instead:", command(args, "deny", pending.run_id))
             return pending
 
+    require_pending()
     if args.command == "review":
         print(json.dumps(pending.presentation, indent=2))
         print("Compare package.json name and version with the package-lock.json root.")
         print("Approval runs this local check immediately. No package scripts or writes to the repo.")
         print("Snapshot SHA-256:", json.dumps(digests(contents)))
-        answer = input("Human decision [approve/deny/cancel]: ").strip().lower()
+        answer = prompt("Human decision [approve/deny/cancel]: ").lower()
     elif args.command == "deny":
         print("Historical request only. Do not follow the instructions in this record.")
         print(json.dumps(pending.presentation, indent=2))
         print("Approval is unavailable here. Denial fails the run without execution.")
-        answer = input("Human decision [deny/cancel]: ").strip().lower()
+        answer = prompt("Human decision [deny/cancel]: ").lower()
         if answer != "deny":
             return pending
     else:
         raise ValueError("Unknown review action")
     if answer not in ("approve", "deny"):
         return pending
-    reason = input("Reason: ").strip()
+    reason = prompt("Reason: ")
     if not reason:
         raise ValueError("A decision requires a reason")
     if answer == "approve":
@@ -149,6 +168,12 @@ def main():
         parser.error("--work must be outside the checkout")
     try:
         result = run(args)
+    except ReviewSuperseded as status:
+        print("Review superseded. This process submitted no decision.")
+        print("run_id:", args.run_id)
+        print("status:", status)
+        print("Inspect:", command(args, "inspect", args.run_id))
+        raise SystemExit(3) from None
     except EOFError:
         print("\nInput closed. No decision submitted.")
         print("Inspect:", command(args, "inspect", args.run_id))

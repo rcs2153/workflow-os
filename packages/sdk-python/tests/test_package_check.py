@@ -131,6 +131,66 @@ print(json.dumps([replay.status, replay.events, replay.outputs, len(calls)]))
         self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
         self.calls.assert_not_called()
 
+    def test_denial_before_preflight_does_not_report_cached_pending_status(self):
+        pending = self.begin()
+        check = WorkflowOS.check_approval_context
+
+        def deny_first(client, *args, **kwargs):
+            self.client.approve(pending.run_id, pending.approval_id, deny=True,
+                                presentation_id=pending.presentation["presentation_id"],
+                                actor="user/second", reason="Other review")
+            return check(client, *args, **kwargs)
+
+        with patch.object(WorkflowOS, "check_approval_context", deny_first):
+            with self.assertRaisesRegex(example.ReviewSuperseded, "failed"):
+                self.review([])
+        self.assertNotIn("waiting_for_approval", self.output.getvalue())
+        self.assertEqual(self.client.inspect(pending.run_id).status, "failed")
+        self.calls.assert_not_called()
+
+    def assert_superseded(self, action, answers, winner):
+        pending = self.begin()
+        cmd = shlex.split(example.command(self.args, action, pending.run_id))
+        competing = shlex.split(example.command(self.args, "review", pending.run_id))
+        resolved = None
+        remaining = iter(answers)
+
+        def respond(prompt):
+            nonlocal resolved
+            self.assertIsNone(resolved, "Unnecessary prompt after decision")
+            answer = next(remaining)
+            if len(answers) == 1 or prompt == "Reason: ":
+                other = subprocess.run(competing, input=winner + "\nOther review\n",
+                                       text=True, capture_output=True, timeout=30)
+                self.assertEqual(other.returncode, 0 if winner == "approve" else 1, other.stderr)
+                resolved = self.client.inspect(pending.run_id)
+            return answer
+
+        output = io.StringIO()
+        with patch.object(sys, "argv", cmd[1:]), patch("builtins.input", side_effect=respond), \
+                redirect_stdout(output), self.assertRaises(SystemExit) as exited:
+            example.main()
+        self.assertEqual(exited.exception.code, 3)
+        self.assertIn("Review superseded", output.getvalue())
+        self.assertIsNotNone(resolved)
+        self.assertIn("status: " + resolved.status, output.getvalue())
+        self.assertNotIn("status: waiting_for_approval", output.getvalue())
+        final = self.client.inspect(pending.run_id)
+        self.assertEqual(final.events, resolved.events)
+        self.assertEqual(final.events[:len(pending.events)], pending.events)
+        self.assertEqual(json.dumps(final.events).count("SkillInvocationStarted"),
+                         int(winner == "approve"))
+        self.calls.assert_not_called()
+
+    def test_competing_denial_stops_before_reason(self):
+        self.assert_superseded("review", ["approve"], "deny")
+
+    def test_cancel_cannot_report_pending_after_competing_approval(self):
+        self.assert_superseded("review", ["cancel"], "approve")
+
+    def test_deny_only_cannot_replace_a_decision_during_reason(self):
+        self.assert_superseded("deny", ["deny", "Original review"], "approve")
+
     def test_printed_review_command_works_from_another_directory(self):
         work = self.work.with_name("trial with 'quotes'")
         started = subprocess.run(
