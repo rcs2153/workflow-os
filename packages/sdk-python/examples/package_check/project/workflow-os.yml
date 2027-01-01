@@ -1,0 +1,15 @@
+schema_version: workflowos.dev/v0
+project:
+  id: examples/package-check
+  name: Package consistency
+  description: Review a local package and lockfile snapshot before checking it.
+layout:
+  workflows: workflows
+  skills: skills
+  policies: policies
+  tests: tests
+config:
+  - environment: local
+    vars:
+      - name: approval_timeout
+        value: 30m

@@ -1,0 +1,9 @@
+schema_version: workflowos.dev/v0
+id: tests/package-check
+name: Approval-gated package check
+target:
+  id: ex/package-check
+  version: v0
+assertions:
+  - id: approval
+    description: The check must not run before explicit approval.

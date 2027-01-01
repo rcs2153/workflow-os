@@ -1,0 +1,52 @@
+schema_version: workflowos.dev/v0
+id: ex/package-check
+version: v0
+display_name: Check package metadata
+description: Verify two exact input snapshots without running repository code.
+owner:
+  owning_team: workflow-os-maintainers
+  maintainer: workflow-os
+  escalation_contact: workflow-os
+  lifecycle_status: experimental
+autonomy_level: level_2
+triggers:
+  - id: manual
+    kind: manual
+state_model:
+  type: inline
+  states: [created, checked]
+steps:
+  - id: check
+    skill_ref:
+      id: local/package-check
+      version: v0
+    input_mapping:
+      - from: {type: literal, value: "$package"}
+        to: package
+      - from: {type: literal, value: "$lock"}
+        to: lock
+    policy_requirements:
+      - id: local/allow
+    idempotency_key_strategy:
+      type: derived
+    approval_policy:
+      policy:
+        id: approval/package
+    timeout:
+      duration: 5m
+    terminal_behavior: fail_workflow
+approval_requirements:
+  - id: human-review
+    reason: Compare the two declared local manifest snapshots once.
+    expires_after:
+      duration: 30m
+cancellation_behavior: stop
+audit_requirements:
+  required: true
+  events: [RunCreated, PolicyDecisionRecorded, ApprovalRequested, ApprovalGranted, SkillInvocationSucceeded]
+  store_references_only: true
+observability_requirements:
+  metrics: [workflow_latency, policy_decision_count, approval_wait_time, skill_latency]
+  tracing: true
+  latency_tracking: true
+tags: [approval, local-first]
