@@ -3,10 +3,12 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import shlex
 import shutil
 from string import Template
 import sys
+from uuid import uuid4
 
 from workflow_os import WorkflowError, WorkflowOS
 
@@ -67,6 +69,16 @@ def command(args, action, run_id):
     ])
 
 
+def inspection_id(work):
+    path = work / "run-id"
+    if not path.is_symlink() and path.is_file():
+        with path.open("rb") as stream:
+            line = stream.read(38)  # One more byte than the complete locator.
+        if re.fullmatch(rb"run-[0-9a-f]{32}\n", line):
+            return line[:-1].decode("ascii")
+    raise ValueError("Missing or invalid run-id; use inspect RUN_ID with the original ID")
+
+
 def run(args):
     project = args.work / "project"
     workflow = project / "workflows/check.workflow.yml"
@@ -78,7 +90,8 @@ def run(args):
         workflow.write_text(declaration(contents))
     kernel = WorkflowOS(project, args.work / "state")
     if args.command == "inspect":
-        return kernel.inspect(args.run_id)
+        run_id = args.run_id if args.run_id is not None else inspection_id(args.work)
+        return kernel.inspect(run_id)
 
     def handler(values):
         if values != digests(contents):
@@ -89,7 +102,11 @@ def run(args):
     if args.command == "start":
         kernel.register("local/package-check", "v0", handler)
         kernel.validate()
-        return kernel.run(WORKFLOW)
+        # Save a lookup key before dispatch, never a decision or cached status.
+        run_id = f"run-{uuid4().hex}"
+        with (args.work / "run-id").open("x", encoding="ascii") as locator:
+            locator.write(run_id + "\n")
+        return kernel.run(WORKFLOW, run_id=run_id)
 
     pending = kernel.inspect(args.run_id)
     if pending.status != "waiting_for_approval" or not pending.presentation:
@@ -174,7 +191,9 @@ def main():
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("start")
-    for name in ("review", "deny", "inspect"):
+    inspect = commands.add_parser("inspect")
+    inspect.add_argument("run_id", nargs="?", help="Defaults to the ID saved by start in --work")
+    for name in ("review", "deny"):
         commands.add_parser(name).add_argument("run_id")
     args = parser.parse_args()
     if args.work.resolve().is_relative_to(args.repo.resolve()):

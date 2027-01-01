@@ -50,6 +50,78 @@ class PackageCheckTests(unittest.TestCase):
         with patch("builtins.input", side_effect=answers), redirect_stdout(self.output):
             return example.run(self.args)
 
+    def test_lost_start_output_can_be_inspected_without_restarting_or_deciding(self):
+        cmd = [sys.executable, str(EXAMPLE / "run.py"), "--repo", str(self.repo),
+               "--work", str(self.work)]
+        subprocess.run([*cmd, "start"], stdout=subprocess.DEVNULL, timeout=30, check=True)
+        self.package.unlink()
+
+        def inspect(expected_exit=0):
+            result = subprocess.run([*cmd, "inspect"], text=True, capture_output=True,
+                                    timeout=30)
+            self.assertEqual(result.returncode, expected_exit, result.stderr)
+            identity, status, events = result.stdout.split("\n", 2)
+            return identity, status, json.loads(events)
+
+        identity, status, events = inspect()
+        self.assertEqual(status, "status: waiting_for_approval")
+        run_id = identity.removeprefix("run_id: ")
+        client = WorkflowOS(self.work / "project", self.work / "state")
+        self.assertEqual(events, list(client.inspect(run_id).events))
+        self.assertNotIn("SkillInvocationRequested", json.dumps(events))
+        for command in ("review", "deny"):
+            result = subprocess.run([*cmd, command], input="deny\nSynthetic refusal\n",
+                                    text=True, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("run_id", result.stderr)
+        self.assertEqual(inspect(), (identity, status, events))
+        denied = subprocess.run([*cmd, "deny", run_id], input="deny\nSynthetic refusal\n",
+                                text=True, capture_output=True, timeout=30)
+        self.assertEqual(denied.returncode, 1)
+        terminal = client.inspect(run_id)
+        self.assertIn("ApprovalDenied", json.dumps(terminal.events))
+        self.assertEqual(inspect(expected_exit=1), (identity, "status: failed", list(terminal.events)))
+
+    def test_locator_before_dispatch_is_not_evidence_of_a_run(self):
+        args = SimpleNamespace(command="start", repo=self.repo, work=self.work)
+        with patch.object(WorkflowOS, "run", side_effect=InterruptedError) as dispatch:
+            with self.assertRaises(InterruptedError):
+                example.run(args)
+        self.assertEqual(example.inspection_id(self.work), dispatch.call_args.kwargs["run_id"])
+        args.command, args.run_id = "inspect", None
+        with self.assertRaises(WorkflowError):
+            example.run(args)
+        self.assertFalse((self.work / "state").exists())
+        self.calls.assert_not_called()
+
+    def test_inspect_never_guesses_the_run_or_repairs_a_bad_locator(self):
+        pending = self.begin()
+        path = self.work / "run-id"
+        saved = path.read_bytes()
+        self.assertEqual(saved, (pending.run_id + "\n").encode("ascii"))
+        self.args.command = "inspect"
+        self.args.run_id = None
+        path.unlink()
+        with self.assertRaisesRegex(ValueError, "inspect RUN_ID"):
+            example.run(self.args)
+        for invalid in (saved[:-1], saved + b"extra", b"../other\n"):
+            path.write_bytes(invalid)
+            with self.assertRaisesRegex(ValueError, "inspect RUN_ID"):
+                example.run(self.args)
+            self.assertEqual(path.read_bytes(), invalid)
+        path.write_bytes(b"run-" + b"0" * 32 + b"\n")
+        with self.assertRaises(WorkflowError):
+            example.run(self.args)
+        sibling = self.work / "other"
+        sibling.write_bytes(saved)
+        path.unlink()
+        path.symlink_to(sibling)
+        with self.assertRaisesRegex(ValueError, "inspect RUN_ID"):
+            example.run(self.args)
+        self.args.run_id = pending.run_id
+        self.assertEqual(example.run(self.args), pending)  # Old work directories still work.
+        self.calls.assert_not_called()
+
     def test_one_real_invocation_then_inspect_and_replay_in_new_process(self):
         pending = self.begin()
         done = self.review(["approve", "Compare the two input snapshots"])
