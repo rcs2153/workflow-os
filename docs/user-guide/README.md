@@ -1,13 +1,15 @@
 # Workflow OS User Guide
 
-These guides cover the published Workflow OS
-[`0.4.0-preview.2` developer prerelease](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.2) and the source on
-`main`. Workflow OS is an open-source, local-first
-continuity-of-authority kernel for agentic work. It binds procedure authority,
-invocation authority, and execution truth so an authorized replacement can
-recover what remains permissible without reconstructing it from chat. This is available through
-documented paths in the local preview, not a production enterprise control
-plane or packaged cross-harness runtime.
+Keep your runner and start with one action. When work stops, the next
+operator needs the run ID, the decision and the evidence, not the old chat.
+
+- [Use the CLI](agent-harness-quickstart.md) from the [published developer prerelease](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.2) to validate a project
+  and inspect a real WorkReport. The [preview.2 review warning](../release/0.4.0-preview.2_PUBLICATION.md#shipped-authoring-review-limitation)
+  applies to the download even when newer source uses the same version.
+- [Embed Rust Core in Python](../sdk/python.md) from source to govern an
+  explicitly registered function with its own policy and state.
+- [Try interruption, refusal and recovery](../../examples/README.md) without
+  live credentials. These are bounded examples, not authenticated handoffs.
 
 Start with the [Current Product Contract](current-product-contract.md) when a
 guide, implementation report, or older release document appears to disagree

@@ -8,6 +8,10 @@ Thank you for helping build Workflow OS. Start by reading:
 
 ## Development Principles
 
+- Keep [adopter examples](examples/README.md) separate from this repository's
+  [self-governed build](docs/user-guide/self-governed-build-benchmark.md).
+  Identify the tested version, expected outcome and limits. Distinguish
+  source-only features from published downloads.
 - Keep changes minimal and scoped.
 - Do not implement speculative features.
 - Do not add integrations before the local-first kernel is correct.
