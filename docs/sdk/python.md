@@ -66,7 +66,14 @@ separate `deny RUN_ID` command with the same options to explicitly refuse it.
 Use a new work directory for new inputs. A new start is a new operation, not a retry.
 
 For this example, `review` and `deny` exit **3** when the preflight blocks,
-you cancel, or input closes without a decision. No decision was submitted.
+you cancel, input closes, or your prompt is superseded. This process submitted
+no decision. After each answer the example inspects the same run again.
+If another reviewer has already decided, it discards the answer and prints
+the observed status and an inspection command. Even `status: completed` with
+exit **3** means the other process finished the work. Inspect that run instead
+of starting another. These reads do not lock the gate while you type; Core
+still checks the submitted decision and may reject a competing update.
+
 An explicit denial or failed check exits **1**. A successful check exits **0**.
 A successful `start` or `inspect` can exit **0** for a still-pending run.
 Use the printed status and event trail to determine the outcome. The denial-only
