@@ -3,6 +3,7 @@ from contextlib import redirect_stdout
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import shlex
 import subprocess
@@ -36,12 +37,12 @@ class PackageCheckTests(unittest.TestCase):
         self.calls = wrapped.start()
         self.addCleanup(wrapped.stop)
 
-    def begin(self):
-        pending = example.run(SimpleNamespace(command="start", repo=self.repo, work=self.work))
+    def begin(self, check="lock"):
+        pending = example.run(SimpleNamespace(command="start", repo=self.repo, work=self.work, check=check))
         self.assertEqual(pending.status, "waiting_for_approval")
         self.calls.assert_not_called()
         self.args = SimpleNamespace(command="review", repo=self.repo, work=self.work,
-                                    run_id=pending.run_id)
+                                    run_id=pending.run_id, check=check)
         self.client = WorkflowOS(self.work / "project", self.work / "state")
         return pending
 
@@ -83,7 +84,7 @@ class PackageCheckTests(unittest.TestCase):
         self.assertEqual(inspect(expected_exit=1), (identity, "status: failed", list(terminal.events)))
 
     def test_locator_before_dispatch_is_not_evidence_of_a_run(self):
-        args = SimpleNamespace(command="start", repo=self.repo, work=self.work)
+        args = SimpleNamespace(command="start", repo=self.repo, work=self.work, check="lock")
         with patch.object(WorkflowOS, "run", side_effect=InterruptedError) as dispatch:
             with self.assertRaises(InterruptedError):
                 example.run(args)
@@ -122,6 +123,69 @@ class PackageCheckTests(unittest.TestCase):
         self.assertEqual(example.run(self.args), pending)  # Old work directories still work.
         self.calls.assert_not_called()
 
+    def prepare_types(self):
+        self.lock.unlink()
+        package = json.loads(self.package.read_text())
+        package["exports"] = {"types": "./index.d.ts"}
+        self.package.write_text(json.dumps(package))
+        self.types = self.repo / "index.d.ts"
+        self.types.write_text("export declare const value: number;")
+        wrapped = patch.object(example, "check_types", wraps=example.check_types)
+        self.type_calls = wrapped.start()
+        self.addCleanup(wrapped.stop)
+
+    def test_types_drift_or_wrong_action_prevents_grant_but_allows_denial(self):
+        lock = self.lock.read_bytes()
+        self.prepare_types()
+        pending = self.begin("types")
+        self.lock.write_bytes(lock)
+        self.args.check = "lock"
+        self.assertEqual(self.review([]), pending)
+        self.args.check = "types"
+        self.types.write_text("export declare const value: string;")
+        self.assertEqual(self.review([]), pending)
+        self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
+        self.args.command = "deny"
+        refused = self.review(["deny", "Changed type declaration"])
+        self.assertIn("ApprovalDenied", json.dumps(refused.events))
+        self.assertNotIn("SkillInvocationStarted", json.dumps(refused.events))
+        self.type_calls.assert_not_called()
+        self.calls.assert_not_called()
+
+    def test_types_checker_does_not_follow_other_exports_or_accept_empty_declarations(self):
+        with self.assertRaises(ValueError):
+            example.check_types(b'{"exports":{"types":"../index.d.ts"}}', b"content")
+        with self.assertRaises(ValueError):
+            example.check_types(b'{"exports":{"types":"./index.d.ts"}}', b"  ")
+
+    @unittest.skipUnless(os.environ.get("WORKFLOW_OS_TEST_CLI"), "set WORKFLOW_OS_TEST_CLI for scaffold integration")
+    def test_native_types_action_alongside_unsupported_scaffold(self):
+        self.prepare_types()
+        cli = Path(os.environ["WORKFLOW_OS_TEST_CLI"]).resolve()
+        for args in (["init-repo-governance", "--agent", "codex"], ["validate"]):
+            subprocess.run([cli, *args], cwd=self.repo, capture_output=True, check=True, timeout=30)
+        manifest = self.repo / "workflow-os.yml"
+        original = manifest.read_bytes()
+        with self.assertRaises(WorkflowError) as caught:
+            WorkflowOS(self.repo, self.work.parent / "direct").validate()
+        self.assertEqual(caught.exception.code, "python.governance.unsupported")
+        pending = self.begin("types")
+        self.assertEqual(pending.presentation["workflow_id"], "ex/type-export")
+        self.type_calls.assert_not_called()
+        done = self.review(["approve", "Check exact type export"])
+        self.assertEqual(done.status, "completed")
+        self.type_calls.assert_called_once_with(package=self.package.read_bytes(), types=self.types.read_bytes())
+        self.calls.assert_not_called()
+        self.assertEqual(manifest.read_bytes(), original)
+        self.assertFalse((self.repo / ".workflow-os/state").exists())
+        self.types.unlink()
+        inspected = subprocess.run([sys.executable, str(EXAMPLE / "run.py"),
+            "--work", str(self.work), "inspect"], cwd=self.work.parent,
+            text=True, capture_output=True, timeout=30, check=True)
+        self.assertIn(pending.run_id, inspected.stdout)
+        self.assertEqual(inspected.stdout.count("SkillInvocationStarted"), 1)
+        self.assert_replay_does_not_invoke(pending, done, "type-export")
+
     def test_one_real_invocation_then_inspect_and_replay_in_new_process(self):
         pending = self.begin()
         done = self.review(["approve", "Compare the two input snapshots"])
@@ -136,17 +200,20 @@ class PackageCheckTests(unittest.TestCase):
             text=True, capture_output=True, timeout=30, check=True)
         self.assertIn("status: completed", inspect.stdout)
         self.assertIn("SkillInvocationSucceeded", inspect.stdout)
+        self.assert_replay_does_not_invoke(pending, done, "package-check")
+
+    def assert_replay_does_not_invoke(self, pending, done, action):
         code = """
 import json, sys
 from workflow_os import WorkflowOS
 kernel = WorkflowOS(sys.argv[1], sys.argv[2])
 calls = []
-kernel.register("local/package-check", "v0", lambda values: calls.append(values))
-replay = kernel.run("ex/package-check", run_id=sys.argv[3])
+kernel.register("local/" + sys.argv[4], "v0", lambda values: calls.append(values))
+replay = kernel.run("ex/" + sys.argv[4], run_id=sys.argv[3])
 print(json.dumps([replay.status, replay.events, replay.outputs, len(calls)]))
 """
         replay = subprocess.run([sys.executable, "-c", code, str(self.work / "project"),
-            str(self.work / "state"), pending.run_id], text=True, capture_output=True,
+            str(self.work / "state"), pending.run_id, action], text=True, capture_output=True,
             timeout=30, check=True)
         self.assertEqual(json.loads(replay.stdout), ["completed", list(done.events), [], 0])
 

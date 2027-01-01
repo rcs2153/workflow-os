@@ -24,6 +24,58 @@ on that version. No wheel or package publication is part of this change. The cur
 platforms are Unix; this change does not claim Windows support.
 The Python package uses PEP 440 version `0.4.0.dev1` for the Rust preview identity.
 
+## After scaffolding: a second local action
+
+Keep the CLI project intact. A successful `workflow-os validate` means the
+scaffold is valid, not that a Python callback can enforce its profile.
+Opening that project directly in the native SDK intentionally fails with
+`python.governance.unsupported`. Do not delete the profile. If the same
+controls are required for the callback, stop here: this example cannot
+provide them.
+
+For a **separately authorized local check**, the maintainer reviews and
+owns the [example declarations](../../packages/sdk-python/examples/package_check/types)
+and the [shared local policies](../../packages/sdk-python/examples/package_check/project/policies).
+The host registers one trusted checker and a local reviewer decides on
+one snapshot pair. Neither the CLI report nor its approvals transfer.
+The example copies its project into `--work/project` and keeps its event
+history in `--work/state`, outside the package. Protect both directories.
+
+After the source install above, run from the Workflow OS source root.
+Set `repo` to the absolute path of a trusted package with a literal
+`"exports": {"types": "./index.d.ts"}` entry and a nonempty root
+`index.d.ts`. No lockfile, handwritten YAML or callback glue is needed
+for this specific check.
+
+```sh
+repo=/absolute/path/to/package
+trial=$(mktemp -d)
+example="$PWD/packages/sdk-python/examples/package_check/run.py"
+python "$example" --repo "$repo" --check types --work "$trial/types" start
+```
+
+Run the printed `next_action` to review the action and digests. Approval
+immediately checks those bytes. A changed snapshot blocks approval; denial
+ends the run without calling the checker. To read the same history in a
+fresh process, even after moving the package, retain the work directory:
+
+```sh
+python "$example" --work "$trial/types" inspect
+```
+
+An approved success has one `SkillInvocationSucceeded`. A denial has
+`ApprovalDenied` and no invocation. Inspection prints valid history but
+exits **1** for a failed run. If the last confirmed fact is
+`SkillInvocationStarted` without a result, reconcile with the host first:
+this proves neither liveness nor a crash and is not permission to retry.
+Use a new work directory only for an intentional new attempt.
+
+This checks the literal export and nonblank declaration bytes, not TypeScript
+correctness, package publishing, repository identity or independent attestation.
+It never follows the export path or executes package scripts. Both files
+must be regular, non-symlink files up to 4 MiB each. The default
+`--check lock` remains a distinct workflow, never a fallback.
+
 ## Govern one existing check
 
 Try the [package check](../../packages/sdk-python/examples/package_check/run.py)

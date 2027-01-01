@@ -1343,7 +1343,8 @@ fn init_repo_governance_creates_valid_local_project() {
     assert!(stdout(&output).contains("workflow-os validate"));
     assert!(stdout(&output).contains("workflow-os first-run"));
     assert!(stdout(&output)
-        .contains("workflow-os first-run --write-report-artifact --run-id launch-first-run-v1"));
+        .lines()
+        .any(|line| line == "next_step: workflow-os first-run --write-report-artifact"));
     assert!(stdout(&output).contains("local/first-run-governance"));
     assert!(stdout(&output).contains("authoritative_execution: enabled"));
     let manifest =
@@ -1851,8 +1852,8 @@ fn first_run_after_repo_governance_outputs_report_ready_context() {
     assert!(out.contains(
         "  - the mock first-run workflow is optional and demonstrates approval/audit mechanics only"
     ));
-    assert!(out.contains(
-        "recommended_next_action: workflow-os first-run --write-report-artifact --run-id launch-first-run-v1"
+    assert!(out.lines().any(
+        |line| line == "recommended_next_action: workflow-os first-run --write-report-artifact"
     ));
     assert!(out.contains("recommendation_next_actions:"));
     assert!(out.contains(
@@ -1887,6 +1888,64 @@ fn first_run_after_repo_governance_outputs_report_ready_context() {
     assert!(!out.contains("run_id:"));
     assert!(!out.contains("approval_id:"));
     assert!(!project.state_root().exists());
+}
+
+#[test]
+fn first_run_printed_commands_distinguish_new_analysis_from_history() {
+    let project = TestProject::new("first-run-repeat-guidance");
+    project.write("package.json", r#"{"scripts":{"test":"node --test"}}"#);
+    project.write(".github/workflows/ci.yml", "name: CI\n");
+    let invoke = |args: &[&str]| {
+        let output = workflow_os(&project, args);
+        assert!(output.status.success(), "{}", stderr(&output));
+        stdout(&output)
+    };
+    let field = |text: &str, prefix: &str| {
+        text.lines()
+            .find_map(|line| line.strip_prefix(prefix))
+            .expect("first-run output contains the requested command or commitment")
+            .to_owned()
+    };
+    let follow = |text: &str, prefix: &str| {
+        invoke(&field(text, prefix).split_whitespace().collect::<Vec<_>>())
+    };
+    invoke(&["init-repo-governance"]);
+    let first = follow(
+        &invoke(&["first-run"]),
+        "recommended_next_action: workflow-os ",
+    );
+    let history = follow(&first, "inspect: workflow-os ");
+    assert!(history.contains("work_report_artifacts: 1"));
+    for changed in [false, true] {
+        if changed {
+            fs::remove_file(project.path().join("package.json")).expect("remove test manifest");
+        }
+        let summary = invoke(&["first-run"]);
+        assert!(summary.contains(if changed {
+            "validation_candidate: first_run.github_actions_ci_evidence"
+        } else {
+            "validation_candidate: first_run.package_validation_obligations"
+        }));
+        let replay = follow(&first, "exact_retry: workflow-os ");
+        assert!(replay.contains("route: existing_terminal"));
+        assert!(replay.contains("report_artifact_posture: already_persisted"));
+        assert!(replay.contains("historical run"));
+        assert_eq!(
+            field(&first, "analysis_commitment: "),
+            field(&replay, "analysis_commitment: ")
+        );
+        let new_run = follow(&summary, "recommended_next_action: workflow-os ");
+        assert_ne!(field(&first, "run_id: "), field(&new_run, "run_id: "));
+        assert!(new_run.contains("report_artifact_posture: persisted"));
+        if changed {
+            assert_ne!(
+                field(&first, "analysis_commitment: "),
+                field(&new_run, "analysis_commitment: ")
+            );
+        }
+        assert!(follow(&new_run, "inspect: workflow-os ").contains("work_report_artifacts: 1"));
+        assert_eq!(follow(&first, "inspect: workflow-os "), history);
+    }
 }
 
 #[test]

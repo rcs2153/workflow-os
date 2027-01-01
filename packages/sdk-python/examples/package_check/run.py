@@ -13,8 +13,7 @@ from uuid import uuid4
 from workflow_os import WorkflowError, WorkflowOS
 
 HERE = Path(__file__).resolve().parent
-WORKFLOW = "ex/package-check"
-FILES = {"package": "package.json", "lock": "package-lock.json"}
+CHECK_FILES = {"lock": "package-lock.json", "types": "index.d.ts"}
 # These failures occur after Core verifies the pending request and proof.
 # They prevent a grant but need not prevent an explicit refusal.
 RESUME_ERRORS = {
@@ -39,9 +38,20 @@ def check_package(package: bytes, lock: bytes) -> None:
             raise ValueError("Package and lockfile disagree")
 
 
-def snapshot(repo):
+def check_types(package: bytes, types: bytes) -> None:
+    """Check one literal export, never follow a manifest-supplied path."""
+    manifest = json.loads(package)
+    exports = manifest.get("exports") if isinstance(manifest, dict) else None
+    if not isinstance(exports, dict) or exports.get("types") != "./index.d.ts":
+        raise ValueError("Expected exports.types to point to ./index.d.ts")
+    if not types.strip():
+        raise ValueError("Empty index.d.ts")
+
+
+def snapshot(repo, check="lock"):
     contents = {}
-    for key, filename in FILES.items():
+    files = {"package": "package.json", check: CHECK_FILES[check]}
+    for key, filename in files.items():
         path = repo / filename
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"Expected a regular {filename}")
@@ -59,12 +69,14 @@ def digests(contents):
 
 def declaration(contents):
     # Only fixed-length hex strings enter the template, never repository text.
-    return Template((HERE / "check.workflow.yml.in").read_text()).substitute(digests(contents))
+    root = HERE / "types" if "types" in contents else HERE
+    return Template((root / "check.workflow.yml.in").read_text()).substitute(digests(contents))
 
 
 def command(args, action, run_id):
     return shlex.join([
         sys.executable, str(HERE / "run.py"), "--repo", str(args.repo.resolve()),
+        "--check", args.check,
         "--work", str(args.work.resolve()), action, run_id,
     ])
 
@@ -80,12 +92,19 @@ def inspection_id(work):
 
 
 def run(args):
+    check = args.check
+    is_types = check == "types"
+    action = "type-export" if is_types else "package-check"
     project = args.work / "project"
     workflow = project / "workflows/check.workflow.yml"
     if args.command == "start":
-        contents = snapshot(args.repo)
+        contents = snapshot(args.repo, check)
         args.work.mkdir(mode=0o700)  # A new directory per logical operation.
-        shutil.copytree(HERE / "project", project)
+        if is_types:
+            shutil.copytree(HERE / "types/project", project)
+            shutil.copytree(HERE / "project/policies", project / "policies")
+        else:
+            shutil.copytree(HERE / "project", project)
         workflow.parent.mkdir()
         workflow.write_text(declaration(contents))
     kernel = WorkflowOS(project, args.work / "state")
@@ -96,17 +115,20 @@ def run(args):
     def handler(values):
         if values != digests(contents):
             raise ValueError("Declared inputs do not match the captured bytes")
+        if is_types:
+            check_types(**contents)
+            return {"summary": "exports.types points to the nonempty index.d.ts snapshot"}
         check_package(**contents)
         return {"summary": "Package name and version match the lockfile root"}
 
     if args.command == "start":
-        kernel.register("local/package-check", "v0", handler)
+        kernel.register(f"local/{action}", "v0", handler)
         kernel.validate()
         # Save a lookup key before dispatch, never a decision or cached status.
         run_id = f"run-{uuid4().hex}"
         with (args.work / "run-id").open("x", encoding="ascii") as locator:
             locator.write(run_id + "\n")
-        return kernel.run(WORKFLOW, run_id=run_id)
+        return kernel.run(f"ex/{action}", run_id=run_id)
 
     pending = kernel.inspect(args.run_id)
     if pending.status != "waiting_for_approval" or not pending.presentation:
@@ -132,7 +154,7 @@ def run(args):
             kernel.check_approval_context(pending.run_id, pending.approval_id,
                 presentation_id=pending.presentation["presentation_id"])
             if not denying:
-                current = snapshot(args.repo)
+                current = snapshot(args.repo, check)
                 if contents is None:
                     contents = current  # Pin the bytes displayed on the card.
                 if current != contents or declaration(current) != workflow.read_text():
@@ -155,7 +177,10 @@ def run(args):
         return pending
     if args.command == "review":
         print(json.dumps(pending.presentation, indent=2))
-        print("Compare package.json name and version with the package-lock.json root.")
+        if is_types:
+            print("Check package.json exports.types equals ./index.d.ts and index.d.ts is nonempty.")
+        else:
+            print("Compare package.json name and version with the package-lock.json root.")
         print("Approval runs this local check immediately. No package scripts or writes to the repo.")
         print("Snapshot SHA-256:", json.dumps(digests(contents)))
         answer = prompt("Human decision [approve/deny/cancel]: ").lower()
@@ -179,7 +204,7 @@ def run(args):
     if not reason:
         raise ValueError("A decision requires a reason")
     if not denying:
-        kernel.register("local/package-check", "v0", handler)
+        kernel.register(f"local/{action}", "v0", handler)
     return kernel.approve(pending.run_id, pending.approval_id,
         presentation_id=pending.presentation["presentation_id"],
         actor="user/local-package-reviewer", reason=reason, deny=denying)
@@ -189,6 +214,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work", type=Path, required=True, help="New private directory outside the checkout")
     parser.add_argument("--repo", type=Path, default=Path.cwd())
+    parser.add_argument("--check", choices=CHECK_FILES, default="lock",
+                        help="Compare the npm lockfile root (default) or check exports.types against index.d.ts")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("start")
     inspect = commands.add_parser("inspect")
@@ -196,7 +223,7 @@ def main():
     for name in ("review", "deny"):
         commands.add_parser(name).add_argument("run_id")
     args = parser.parse_args()
-    if args.work.resolve().is_relative_to(args.repo.resolve()):
+    if args.command != "inspect" and args.work.resolve().is_relative_to(args.repo.resolve()):
         parser.error("--work must be outside the checkout")
     try:
         result = run(args)

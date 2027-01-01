@@ -1,0 +1,15 @@
+schema_version: workflowos.dev/v0
+project:
+  id: examples/type-export
+  name: Root type export
+  description: Review the package manifest and root type declaration before checking it.
+layout:
+  workflows: workflows
+  skills: skills
+  policies: policies
+  tests: tests
+config:
+  - environment: local
+    vars:
+      - name: approval_timeout
+        value: 30m
