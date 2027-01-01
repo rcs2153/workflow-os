@@ -1,16 +1,26 @@
 # Workflow OS Project Charter
 
-Workflow OS is intended to become an enterprise-grade open-source framework for defining, validating, testing, executing, governing, observing, and scaling AI-driven workflows.
+Workflow OS is an open-source, local-first governance kernel. Its purpose is
+to let people delegate work while preserving the connection between intent,
+current authority, execution and the next permissible action. The
+[manifesto](../MANIFESTO.md) states the principles. The [strategy](../STRATEGY.md)
+starts with software changes, not an engineering-only product boundary.
 
-The project exists to make AI-driven enterprise work declarative, testable, governed, auditable, and portable in the same way that mature data teams expect analytics transformations to be declarative, testable, governed, and portable.
+The [current product contract](user-guide/current-product-contract.md) and
+[release evidence](../ROADMAP.md#separate-release-lane) distinguish shipped
+behavior from experiments. The local preview supports governed execution
+and evidence-backed WorkReports. Shared-state work, a single-tenant hosted
+no-write alpha and narrow GitHub sandbox paths do not imply production
+hosting, broad writes or general cross-harness interoperability.
 
-The current v0 release posture has four preview layers: `0.1.0-preview.1` established the **public local kernel preview**, `0.2.0-preview.1` added a narrow **public read-only integration preview** for GitHub, Jira, and GitHub Actions / CI, `0.3.0-preview.1` established the **public governed-execution and continuity preview**, and `0.4.0-preview.1` prepares a **governed authority and repository adoption preview**. The fourth layer extends immutable execution and approval context with proof-backed approval presentation, current-fact reassessment, authoritative continuation, proportional governance, repository-specific onboarding and authoring, shared-state and trusted-host alpha paths, and narrow GitHub sandbox proofs. These previews are for evaluation and contribution. They are not production deployment platforms, production hosted services, production distributed runtimes, UI products, adapter-complete frameworks, broad write-capable integration systems, autonomous schedulers, or Level 3/4 autonomy systems.
-
-Phase 2 read-only adapter work for GitHub, Jira, and CI/GitHub Actions remains fixture-first in normal CI and opt-in for live providers. Later narrow GitHub PR-comment and managed draft-PR sandbox proofs do not imply broad write-capable adapters, production integration readiness, generic live adapter execution, OAuth, webhooks, hosted operation, distributed workers, production backends, or Level 3/4 autonomy.
-
-The [Governed Work Pattern](concepts/governed-work-pattern.md) is accepted architecture and product direction: Workflow OS should support repeatable enterprise work that binds required context, evidence, policy gates, approvals, side-effect boundaries, validation, audit, observability, and structured reporting. This direction guides future evidence, report, side-effect, and domain-pack decisions. It is not implemented as a runtime feature yet, and it does not change the v0 or Phase 2 release boundaries. Evidence references, work report contracts, terminal work report artifacts, and side-effect boundary modeling require separate scoped ADRs or implementation plans.
-
-A future [Reasoning Lineage / Claim Graph](concepts/reasoning-lineage.md) concept may extend Governed Work Pattern by modeling claims, findings, corrections, confidence, actor attribution, reference resolution, and evidence relationships as provenance artifacts. That work should be considered after Governed Work Pattern, before policy-gated writes or broader domain packs, and as a provenance substrate rather than a replacement for the Workflow OS runtime.
+The [Governed Work Pattern](concepts/governed-work-pattern.md) binds context,
+policy, approvals, validation, side effects and reporting on supported paths.
+One existing action can be the entry point to a repeatable procedure. The
+kernel need not prescribe every internal step. Future signed provenance
+concerns the identity and history of work, distinct from a
+[Reasoning Lineage / Claim Graph](concepts/reasoning-lineage.md). Neither
+grants execution authority. Only the [Active Delivery Queue](../ROADMAP.md#active-delivery-queue)
+sets forward priorities.
 
 ## What Workflow OS Is
 
@@ -100,9 +110,11 @@ The earliest version must prove:
 
 Real integrations are valuable only after these guarantees exist. Without the kernel, integrations would create a collection of automation scripts instead of a governed workflow framework.
 
-## Why GitHub, Jira, And CI Writes Are Deferred
+## Why Broad Provider Writes Are Deferred
 
-Write-capable GitHub, Jira, and CI adapters are deferred until the kernel is correct because those integrations introduce real external writes, permission boundaries, identity questions, rate limits, retries, secrets, audit requirements, and user trust concerns.
+Beyond the explicit GitHub PR comment and managed draft PR sandbox paths,
+provider writes require separate decisions about scoped identity, permission
+boundaries, rate limits, retries, secrets, audit and reconciliation.
 
 Adding write-capable adapters too early would bias the core toward a few systems and make Workflow OS look like a repository or ticket automation tool. The project must first define generic workflow state, policy, audit, idempotency, validation, and execution semantics.
 

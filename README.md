@@ -346,6 +346,9 @@ file alone does not give the kernel control of the agent.
 
 ## Read Next
 
+- [Manifesto](MANIFESTO.md): what people should be able to delegate and verify.
+- [Strategy](STRATEGY.md): why start with one existing action and how we will
+  measure whether teams use it again.
 - [Current Product Contract](docs/user-guide/current-product-contract.md): the
   implemented, experimental, and unavailable product surfaces.
 - [Agent Harness Quickstart](docs/user-guide/agent-harness-quickstart.md): using
@@ -354,7 +357,8 @@ file alone does not give the kernel control of the agent.
   and execution model.
 - [Engineering Standard](docs/ENGINEERING_STANDARD.md): invariants for changing
   the kernel.
-- [Roadmap](ROADMAP.md): accepted sequence and unfinished work.
+- [Roadmap](ROADMAP.md#active-delivery-queue): current priorities and gates.
+- [Delivery history](DELIVERY_HISTORY.md): prior decisions and supporting evidence.
 
 ## Repository
 
