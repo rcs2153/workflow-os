@@ -4048,11 +4048,14 @@ fn init_repo_governance_command(
     }
     println!("next_step: workflow-os validate");
     println!("next_step: workflow-os first-run");
-    println!(
-        "next_step: workflow-os first-run --write-report-artifact --run-id launch-first-run-v1"
-    );
+    print_first_run_report_guidance("next_step");
     println!("optional_demo: workflow-os --mock-all-local-skills run local/first-run-governance");
     Ok(())
+}
+
+fn print_first_run_report_guidance(label: &str) {
+    println!("{label}: workflow-os first-run --write-report-artifact");
+    println!("report_note: starts a new analysis each time. For prior work, use the original run's inspect or exact_retry command.");
 }
 
 fn first_run_command(
@@ -4904,6 +4907,14 @@ fn print_first_run_artifact_result(
             "inspect: workflow-os inspect {}",
             run.snapshot.identity.run_id
         );
+        println!(
+            "exact_retry: workflow-os first-run --write-report-artifact --run-id {}",
+            run.snapshot.identity.run_id
+        );
+        if route == "existing_terminal" {
+            println!("report_note: historical run; no new analysis was performed.");
+        }
+        println!("new_analysis: workflow-os first-run --write-report-artifact");
         println!(
             "review_example_recommendation: workflow-os first-run --recommendation {FIRST_RUN_REPO_IMPLEMENTATION_RECOMMENDATION_ID}"
         );
@@ -9287,7 +9298,7 @@ fn print_first_run_text(context: &FirstRunReportReadyContext, verbose: bool) {
         println!("  - assign ownership, escalation, evidence, and validation obligations");
     }
     println!("  - the mock first-run workflow is optional and demonstrates approval/audit mechanics only");
-    println!("recommended_next_action: workflow-os first-run --write-report-artifact --run-id launch-first-run-v1");
+    print_first_run_report_guidance("recommended_next_action");
     print_recommendation_next_actions(&context.recommendation_next_actions);
     print_authoring_command_guidance(&context.workflow_discovery_recommendations);
     println!("optional_approval_audit_demo: workflow-os --mock-all-local-skills run local/first-run-governance");
@@ -9399,9 +9410,7 @@ fn print_first_run_verbose_text(context: &FirstRunReportReadyContext) {
     for recommendation in &context.recommendations {
         println!("  - {recommendation}");
     }
-    println!(
-        "next_step: workflow-os first-run --write-report-artifact --run-id launch-first-run-v1"
-    );
+    print_first_run_report_guidance("next_step");
 }
 
 fn print_first_run_proportional_governance_assessments(
@@ -12393,6 +12402,8 @@ workflow-os first-run
 workflow-os first-run --write-report-artifact
 workflow-os --mock-all-local-skills run local/first-run-governance
 ```
+
+The report command starts a new analysis each time. Save the printed run ID. Use the result's inspect command to read history or exact_retry to retry the same completed run, not to check changed files.
 
 This scaffold applies the default Governed Work Pattern posture: bounded goal, context, evidence, checks, approval, side-effect disclosure, risks, skipped work, final report closure, and future workflow recommendations.
 

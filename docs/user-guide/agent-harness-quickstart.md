@@ -84,6 +84,15 @@ changed, or unsafe fact remains blocking or denied. It does not run repository
 build, test, lint, or typecheck commands; read arbitrary source; use mock
 output as evidence; call providers; or create external side effects.
 
+**New analysis or historical result?** Without `--run-id`, every explicit
+report command starts a new run, even if metadata is unchanged. Save the
+printed ID. Use `workflow-os inspect <run-id>` to read history without
+executing anything. For an exact retry use
+`workflow-os first-run --write-report-artifact --run-id <run-id>` with
+the original ID. A completed run returns the original analysis, even if
+the current recommendations differ. This includes the `launch-first-run-v1`
+ID suggested in preview.2. Omit the ID to intentionally check current facts.
+
 The scaffold now includes the existing fixed project-validation and
 authoritative observe-and-report path by default. The positive compatibility
 spelling produces the same scaffold:

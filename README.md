@@ -274,6 +274,13 @@ selects the required governance level, and writes one create-only report after
 completion. It still does not execute repository build or test commands, read
 arbitrary source, access the network, or create external side effects.
 
+**Ready to govern a real check?** The experimental [native Python SDK
+guide](docs/sdk/python.md#after-scaffolding-a-second-local-action) shows how
+to review and run a package type-export check without a lockfile, or compare
+an npm lockfile with its manifest. These source examples have their own
+declarations, policy, approval and state. The CLI download does not install
+the SDK, and callbacks do not inherit the scaffold's governance profile.
+
 For a fully local approval and event-history demonstration, see the
 [vertical-slice approval example](examples/vertical-slice-approval/README.md).
 
