@@ -24,6 +24,75 @@ on that version. No wheel or package publication is part of this change. The cur
 platforms are Unix; this change does not claim Windows support.
 The Python package uses PEP 440 version `0.4.0.dev1` for the Rust preview identity.
 
+## Govern one existing check
+
+Try the [package check](../../packages/sdk-python/examples/package_check/run.py)
+from the Workflow OS source root after the installation above. It compares
+the root name and version in `package.json` and `package-lock.json` (npm
+lockfile with a root `packages[""]` entry). It does not run npm or package
+scripts. The example expects trusted local files, not an untrusted checkout.
+
+```sh
+trial=$(mktemp -d)
+example=packages/sdk-python/examples/package_check/run.py
+python "$example" --work "$trial/run" start
+```
+
+To check another package, add `--repo /path/to/package` **before** `start`.
+Keep the work directory new, private and outside that package. Start reads
+two regular, non-symlink files (up to 4 MiB each), binds their SHA-256
+digests into the workflow and pauses **before** calling the checker. This
+creates declarations and local state under the work directory.
+
+1. Run the printed `next_action` command. Review the complete approval card,
+   action and input hashes. Use `cancel` to leave the decision pending.
+2. Choose `approve` or `deny` and provide a reason. Approval invokes the
+   checker immediately on the reviewed bytes. Denial ends the run as
+   failed without invoking it. A mismatched package also fails, but after
+   invocation. Inspect the events to distinguish the two.
+3. In a new process, use the same work directory and printed run ID:
+
+```sh
+python "$example" --work "$trial/run" inspect RUN_ID
+```
+
+Look for one `SkillInvocationSucceeded` in a completed run. Inspection
+does not require the original files or call the checker. If the files
+change before approval, deny or cancel the old request and use a new
+work directory for new inputs. A new start is a new operation, not a retry.
+
+**What to adapt.** Keep your ordinary function free of SDK types. Declare
+its input and output contract and policy, bind digests in the
+[workflow template](../../packages/sdk-python/examples/package_check/check.workflow.yml.in),
+and explicitly register a callback that checks the binding before calling
+the function. The local reviewer label is not identity verification. The
+host supplies the callback and snapshots; Core does not attest their
+implementation or protect against a malicious host. Callback summaries
+are ephemeral. The event trail is not a WorkReport or independent evidence
+of a repository change.
+
+### Integration baseline
+
+One developer rehearsal on Apple Silicon with CPython 3.12 and a warm
+Cargo cache used six declarative files (135 lines) and a 139-line Python
+runner including the checker, input handling and review UI. Building the
+native wheel took 8 min 57 s; installing that local wheel took 0.25 s.
+With this repository's manifests in a disposable checkout and a synthetic
+decision, start took 167 ms, review and execution 42 ms, and fresh-process
+inspection 32 ms. After correcting the prompt for changed files, a second
+run took 59, 34 and 29 ms respectively. Each run invoked the checker once
+and recorded 14 events. The
+[regression tests](../../packages/sdk-python/tests/test_package_check.py)
+also reopen the terminal run with a callback registered and count zero
+additional calls.
+
+The printed review command carries the paths and run ID so a reviewer
+need not reconstruct them. Most of the setup remains declarations and
+glue. These are local measurements, not a latency guarantee,
+a human onboarding time, help count or evidence of repeat use. They
+exclude writing the integration and installing prerequisites. This
+example uses the source SDK, not a feature of the published CLI archive.
+
 ## The same fixture agent, without subprocesses
 
 The [agent example](../../packages/sdk-python/examples/agent.py) keeps the

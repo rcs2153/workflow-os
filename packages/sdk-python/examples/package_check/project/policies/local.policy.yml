@@ -1,0 +1,7 @@
+schema_version: workflowos.dev/v0
+id: local/allow
+name: Local check
+description: Permit the registered local check subject to separate approval.
+rules:
+  - id: local
+    effect: allow_local

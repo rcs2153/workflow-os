@@ -1,0 +1,7 @@
+schema_version: workflowos.dev/v0
+id: approval/package
+name: Human package review
+description: Require review before calling the package checker.
+rules:
+  - id: review
+    effect: require_approval
