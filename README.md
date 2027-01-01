@@ -17,6 +17,18 @@ acknowledgement is **not** permission to retry.
 
 **Agent executes. Workflow OS governs.**
 
+## Built with Workflow OS
+
+We use Workflow OS to govern its own development. When
+[eliasdefaria contributed the native Python SDK](https://github.com/rcs2153/workflow-os/pull/918),
+he used the kernel to record approval for the implementation. The same PR
+documents a separate approval for the maintainer's follow-up changes.
+
+The kernel recorded decisions. People and agents edited code, ran checks
+and used Git and GitHub. Permission to implement did not grant permission
+to merge or publish. [See separate implementation and PR approvals](https://github.com/rcs2153/workflow-os/pull/1040)
+or [explore this repository's workflows](dogfood/workflow-os-self-governance).
+
 | Start here | What you get |
 | --- | --- |
 | [Install the CLI](#install-and-try-it) | Validate a repository and inspect a real local WorkReport. No compiler required. |

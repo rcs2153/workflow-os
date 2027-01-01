@@ -6,6 +6,25 @@ Thank you for helping build Workflow OS. Start by reading:
 - [docs/PROJECT_CHARTER.md](docs/PROJECT_CHARTER.md)
 - [docs/release/SEMVER.md](docs/release/SEMVER.md)
 
+## Build with Workflow OS
+
+[The Python SDK contribution](https://github.com/rcs2153/workflow-os/pull/918)
+shows how a contributor used the kernel while extending it. For material
+agent-led roadmap work here, follow the [build runbook](docs/user-guide/self-governed-build-benchmark.md)
+before editing. Start the matching phase, review its scope, record the
+decision and inspect the events at close. If explicitly exempted, say who
+granted the exception, what it covered and why. These are this project's
+workflows, not defaults for projects using Workflow OS.
+
+In your PR, distinguish the [implementation and PR decisions](https://github.com/rcs2153/workflow-os/pull/1040).
+For example, adapt this disclosure using actual results for each phase:
+
+> Workflow and run: `<workflow_id>`, `<run_id>`. Approval: `<approval_id>`,
+> <outcome and scope>. Events: <summary, retries and escalations>.
+> Outside the kernel: <edits, checks and results, skipped checks and why,
+> Git and GitHub actions>. Mock steps: <which checkpoints>. Report:
+> <artifact reference or none>. Exceptions: <scope and authority or none>.
+
 ## Development Principles
 
 - Keep [adopter examples](examples/README.md) separate from this repository's
