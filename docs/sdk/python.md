@@ -57,6 +57,21 @@ creates declarations and local state under the work directory.
 python "$example" --work "$trial/run" inspect RUN_ID
 ```
 
+**Lost the start output?** For a new example directory, omit the ID:
+
+```sh
+python "$example" --work "$trial/run" inspect
+```
+
+Before dispatch, `start` saves only the lookup ID in `--work`'s `run-id`
+file. Inspection asks Core for the actual status and events. It does not
+resume, approve or rerun anything. A saved ID does not prove the run started.
+If inspection fails, preserve the directory and investigate; do not restart
+on that basis. For older directories or a missing or damaged locator, use
+`inspect RUN_ID` with the original ID. Keep the directory trusted and private.
+`review` and `deny` always require an explicit ID. Use the original `--repo`
+when reviewing another package.
+
 Look for one `SkillInvocationSucceeded` in a completed run. Inspection
 does not require the original files or call the checker. Check the printed
 status: a return to the shell with `waiting_for_approval` is not completion.
