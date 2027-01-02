@@ -7,13 +7,37 @@ uses the repository fixture at `fixtures/github/repository.json`.
 It does not read a token, open a network connection, call GitHub.com, or enable
 provider writes.
 
+In a disposable copy of this example directory, set `WORKFLOW_OS` to the
+absolute path of your installed CLI. Keep this project and state for all steps:
+
 ```sh
-workflow-os validate
-workflow-os run example/github-repository-metadata-fixture
-workflow-os approve <run-id> <approval-id> --actor user/reviewer --reason fixture-reviewed
-workflow-os run example/github-repository-metadata-fixture --run-id <run-id>
-workflow-os status <run-id>
-workflow-os inspect <run-id>
+export WORKFLOW_OS="$HOME/.local/bin/workflow-os"
+"$WORKFLOW_OS" validate
+"$WORKFLOW_OS" run example/github-repository-metadata-fixture
+```
+
+Stop at `WaitingForApproval`. In another process in the same directory,
+restore the binary path and replace `YOUR_RUN_ID` and `YOUR_APPROVAL_ID`
+with the printed values. Inspect the request. Do not start a new run.
+
+```sh
+"$WORKFLOW_OS" inspect YOUR_RUN_ID
+```
+
+Only after approving that exact offline read in this synthetic exercise:
+
+```sh
+"$WORKFLOW_OS" approve YOUR_RUN_ID YOUR_APPROVAL_ID --actor user/reviewer --reason fixture-reviewed
+"$WORKFLOW_OS" status YOUR_RUN_ID
+"$WORKFLOW_OS" next-action YOUR_RUN_ID
+```
+
+Approval leaves this run `Running`. The preview is not authority. If the
+read remains permitted, continue the **same ID** and inspect completion:
+
+```sh
+"$WORKFLOW_OS" run example/github-repository-metadata-fixture --run-id YOUR_RUN_ID
+"$WORKFLOW_OS" inspect YOUR_RUN_ID
 ```
 
 The approval presentation binds the exact immutable workflow and fixture

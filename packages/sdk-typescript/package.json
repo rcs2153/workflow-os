@@ -1,7 +1,7 @@
 {
   "name": "@workflow-os/sdk-typescript",
   "version": "0.4.0-preview.2",
-  "description": "TypeScript SDK ergonomics layer for Workflow OS generated-compatible contracts.",
+  "description": "TypeScript helpers for authoring Workflow OS contracts compatible with the Rust kernel.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {

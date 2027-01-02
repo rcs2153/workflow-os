@@ -6,16 +6,33 @@ This project follows the versioning policy in [docs/release/SEMVER.md](docs/rele
 
 ## Unreleased
 
+- Separate new first-run analysis from exact retry and historical inspection.
+- Correct the steward review wording for non-authorizing decisions and explain
+  missing draft fields. These fixes are not in the preview.2 downloads.
 - Add an experimental native Python SDK for in-process Rust Core calls,
   explicitly registered local Python callbacks, and the existing GitHub
   repository-metadata fixture approval path. No subprocess, live provider
   expansion, sandbox, or Python package publication is implied.
+- Add local approval examples for a lockfile comparison and a type-export
+  check, with separate declarations and state outside the adopter's project.
+
+## 0.4.0-preview.2 - Developer Prerelease
+
+Published December 19, 2026 (UTC) from `52528f2a`. Use this
+[prerelease](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.2)
+for the dependency remediation since preview.1. The [publication record](docs/release/0.4.0-preview.2_PUBLICATION.md)
+identifies the verified macOS arm64 and Linux x86-64 musl archives and checksums.
+
+**Known limitation:** a steward decision marked `not_authorized` does not
+allow promotion, even if `approval_allows` suggests otherwise. Leave the
+draft inactive. The source build and the download can display the same
+version. Check the archive manifest and checksum to identify the download.
 
 ## 0.4.0-preview.1 - Governed Authority And Repository Adoption Preview
 
-This preparation identity carries current `main` forward without moving or
-reusing the published `v0.3.0-preview.1` tag. Publication remains blocked until
-the separately governed final-candidate and publication phases succeed.
+Published as a [separate prerelease](docs/release/0.4.0-preview.1_RELEASE_CHECKLIST.md)
+from `7c5e5801` without moving the `v0.3.0-preview.1` tag. Superseded by
+preview.2 for new installations.
 
 ### Added
 

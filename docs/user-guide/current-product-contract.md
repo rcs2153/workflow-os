@@ -6,11 +6,8 @@ roadmap and not only the last packaged preview release.
 
 ## Product In One Sentence
 
-Workflow OS is an open-source, local-first continuity-of-authority kernel for agentic work.
-It provides shared governance across people, agents, processes, and execution
-frameworks. It converts ephemeral conversation and execution context into a
-durable, policy-governed run whose authority, execution state, evidence, and
-next permissible action can be recovered by another authorized executor.
+Workflow OS lets a team keep its runner, govern an action and recover what
+was allowed, what ran and what still needs checking after an interruption.
 
 ```text
 Agent executes. Workflow OS governs.
@@ -139,6 +136,27 @@ Side-effect governance is implemented on documented paths; it is not general pro
   scoped v1 decision, not the local preview by itself.
 
 ## Implemented Product Surfaces
+
+### CLI and SDK boundaries
+
+The published CLI and a source checkout are different installations. The
+[experimental native Python SDK](../sdk/python.md) links Rust Core directly
+into Python. Build it from [source](../../packages/sdk-python/README.md);
+it is not installed by the CLI archive. Two supported compositions differ:
+
+- **Trusted local callbacks.** Register each handler explicitly. Approving a
+  pending step can invoke it immediately. The [package checks](../../packages/sdk-python/examples/package_check/run.py)
+  use separate declarations, approvals and state. The default CLI scaffold's
+  governance profile is unsupported here (`python.governance.unsupported`).
+  Do not remove it or assume equivalent enforcement. Callback outputs are
+  transient; the event record does not attest the host or authenticate users.
+- **GitHub repository metadata fixture.** Approval alone does not read the
+  fixture. Continue with the same run ID and inspect the recorded result.
+  Live transport is disabled; this path does not persist a WorkReport.
+
+Neither path intercepts arbitrary tools. The [TypeScript SDK](../../packages/sdk-typescript/)
+supports contract authoring, not runtime execution. A `next-action` preview
+does not grant authority or prove that the target accepted an operation.
 
 ### Project and onboarding
 

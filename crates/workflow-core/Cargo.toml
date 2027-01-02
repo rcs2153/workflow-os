@@ -1,7 +1,7 @@
 [package]
 name = "workflow-core"
 version = "0.4.0-preview.2"
-description = "Canonical Rust core foundation for Workflow OS."
+description = "Rust kernel for workflow policy, scoped approvals, durable execution records and recovery."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

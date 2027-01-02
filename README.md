@@ -4,161 +4,156 @@
 [![Release](https://img.shields.io/github/v/release/rcs2153/workflow-os?include_prereleases)](https://github.com/rcs2153/workflow-os/releases)
 [![License](https://img.shields.io/github/license/rcs2153/workflow-os)](LICENSE)
 
-Workflow OS is an open-source, local-first continuity-of-authority kernel for
-agentic work. When the original agent, process, or conversation disappears,
-Workflow OS preserves what was authorized, what happened, and what another
-authorized executor may lawfully do next on supported paths. It sits beneath
-the tools that execute the work.
+**Delegate more work to AI agents without losing track of what happened.**
 
-```text
-Agent executes. Workflow OS governs.
+An agent submits an approved change and disappears before recording the
+result. The next person on call needs to know: did the change land?
+Can they check the target? Are they allowed to send it again?
+
+Workflow OS is an open-source, local-first governance kernel for AI agents.
+Keep your runner. Route one action through the kernel to check policy,
+record decisions and recover the run without the original chat. A missing
+acknowledgement is **not** permission to retry.
+
+**Agent executes. Workflow OS governs.**
+
+## Built with Workflow OS
+
+We use Workflow OS to govern its own development. When
+[eliasdefaria contributed the native Python SDK](https://github.com/rcs2153/workflow-os/pull/918),
+he used the kernel to record approval for the implementation. The same PR
+documents a separate approval for the maintainer's follow-up changes.
+
+The kernel recorded decisions. People and agents edited code, ran checks
+and used Git and GitHub. Permission to implement did not grant permission
+to merge or publish. [See separate implementation and PR approvals](https://github.com/rcs2153/workflow-os/pull/1040)
+or [explore this repository's workflows](dogfood/workflow-os-self-governance).
+
+| Start here | What you get |
+| --- | --- |
+| [Install the CLI](#install-and-try-it) | Validate a repository and inspect a real local WorkReport. No compiler required. |
+| [Embed the experimental Python SDK](docs/sdk/python.md) | Register a trusted Python function with Rust Core in process. Separate source build, policy and state. |
+
+[Examples](examples/README.md) · [Product contract](docs/user-guide/current-product-contract.md) · [Manifesto](MANIFESTO.md) · [Strategy](STRATEGY.md)
+
+## Install And Try It
+
+Published preview archives and checksums are available for macOS arm64 and
+Linux x86-64 musl on the [preview.2 release](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.2).
+Match the archive to its [published SHA-256](docs/release/0.4.0-preview.2_PUBLICATION.md#verified-public-downloads),
+extract it, then run these commands **inside the extracted directory**:
+
+```sh
+./install.sh
+export WORKFLOW_OS="$HOME/.local/bin/workflow-os"
+"$WORKFLOW_OS" --version
 ```
 
-Missing acknowledgement is not permission to retry. Evidence, events,
-WorkReports, and receipts are proof of the kernel's decisions and recorded
-outcomes. They do not grant permission by themselves.
+In a disposable copy of a repository without Workflow OS, preview the
+proposed files. Continue only if you want the scaffold. It preserves existing
+unmanaged `AGENTS.md` guidance.
 
-Agents can already write code, call tools, and change external systems. Most
-systems preserve context, traces, or task state. Workflow OS preserves whether
-the work is still legitimate to continue by keeping three operational layers
-connected:
+```sh
+cd /path/to/your-repository
+"$WORKFLOW_OS" init-repo-governance --agent codex --dry-run
+"$WORKFLOW_OS" init-repo-governance --agent codex
+"$WORKFLOW_OS" validate
+"$WORKFLOW_OS" first-run
+```
 
-- **Procedure authority:** who may define, revise, activate, or retire the
-  workflow and its policy and check requirements.
-- **Invocation authority:** who authorized this exact run, action, resource,
-  execution window, and replacement executor.
-- **Execution truth:** what was accepted, attempted, completed, failed, denied,
-  or externally observed, and what reconciliation remains required.
+`first-run` reads bounded repository metadata and suggests procedures.
+It does not activate recommendations or start a run. To check the generated
+Workflow OS project and persist a local WorkReport:
 
-Continuity of authority is the property that keeps those layers bound across
-retries, interruptions, compaction, restore, and executor replacement. It
-determines what the next authorized executor may safely do without recreating
-permission from chat history.
+```sh
+"$WORKFLOW_OS" first-run --write-report-artifact
+```
 
-That produces durable, bounded, and fail-closed answers to:
+A qualifying run completes without a human prompt. Save the printed
+`run_id`. In the same project, replace `YOUR_RUN_ID` with that value:
 
-- What was the agent authorized to do?
-- Which workflow, policy, and inputs governed the action?
-- What evidence and checks supported the decision?
-- Who or what approved it?
-- What side effects occurred?
-- What may happen next?
+```sh
+"$WORKFLOW_OS" inspect YOUR_RUN_ID
+```
 
-Workflow OS puts those facts in a deterministic, fail-closed kernel instead of
-leaving them inside prompts, chat history, model traces, or agent memory.
-Evidence references, events, audit records, SideEffects, and WorkReports verify
-and expose those bindings; they are proof surfaces of the control function,
-not the product category by themselves.
+Look for the completed run and one report. This checked project
+configuration, **not** the repository's tests. If the run paused, inspect
+the unmet requirement instead of starting over. To analyze changed metadata,
+intentionally start a new report **without** `--run-id`. An exact retry
+returns the old completed result, including for preview.2's suggested
+`launch-first-run-v1`.
 
-## Evidence And Status
-
-| Status | What it means |
-| --- | --- |
-| Demonstrated | In an evaluator-built Codex-to-LangGraph handoff, the second harness resumed without transcript authority, denial and authority drift stopped the bounded effect, and a reviewer reconstructed the outcome. The setup used synthetic identities and a simulated ambiguous target. |
-| Current preview scope | Local repo onboarding, governed workflows and approvals, durable state, local validation and WorkReports, and explicit recovery and replay. [`0.4.0-preview.2`](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.2) is the current published developer prerelease. |
-| Next bounded proof | [Codex to Claude Desktop](ROADMAP.md#cross-harness-exit-criteria), as distinct authenticated principals, with one authorized disposable effect and reconciliation after interruption without resending. Not yet accepted. |
-| Not shipped | Plug-and-play cross-harness interoperability, cross-domain delegation or federation, production hosting, general provider writes, or production nested harnesses. |
-
-In three paired scenarios with actual Codex compaction, both recovery paths
-made all nine decisions correctly. Providing the current kernel checkpoint
-used 83,857 gross tokens versus 167,470 for lookup-based recovery (49.93%
-fewer). An earlier four-case comparison used 72,407 versus 108,770 (33.43%
-fewer) and avoided two evidence lookups. These small-sample measurements have
-different cache conditions and do not establish universal or billed savings.
-The primary result was correct recovery without recreating permission from chat.
+**Preview.2 authoring notice:** a non-authorizing steward review can display
+contradictory `approval_allows` wording. `not_authorized` means no promotion
+authority. Keep the draft inactive. The [source correction](docs/release/0.4.0-preview.2_PUBLICATION.md#shipped-authoring-review-limitation)
+is not in the archive. Check its manifest, not just the version string.
 
 ## See The Kernel Work
 
-A workflow declares ordered work, the skill or adapter used at each step, its
-policy requirements, and any approval boundary. This abridged example requires
-approval before a repository metadata read:
+Try the [Python type-export check](docs/sdk/python.md#after-scaffolding-a-second-local-action)
+on a package without a lockfile. Approve one snapshot pair and the checker
+runs once. In a separate trial, change an input before review. The checker
+must not run. A refusal is useful evidence, not an obstacle to bypass.
 
-```yaml
-schema_version: workflowos.dev/v0
-id: example/github-repository-metadata-fixture
-version: v1
-autonomy_level: level_2
-steps:
-  - id: read
-    skill_ref:
-      id: adapter/github-repository-metadata
-      version: v1
-    policy_requirements: [{ id: external/read }]
-    approval_policy:
-      policy: { id: approval/github-read }
-    terminal_behavior: fail_workflow
-approval_requirements:
-  - id: repository-read
-    reason: Approval is required before the metadata read.
+The [offline GitHub fixture](examples/github-repository-metadata-fixture/README.md)
+works differently. Approval leaves the run **Running**. From that example
+directory, use the original ID to run the read and inspect the outcome:
+
+```sh
+"$WORKFLOW_OS" run example/github-repository-metadata-fixture --run-id YOUR_RUN_ID
+"$WORKFLOW_OS" inspect YOUR_RUN_ID
 ```
 
-The [complete example](examples/github-repository-metadata-fixture/workflows/read.workflow.yml)
-includes ownership, trigger, timeout, audit, and observability declarations.
-
-Starting an approval-gated run produces an explicit checkpoint rather than
-silently invoking the skill:
-
-```text
-run_id: run-...
-status: WaitingForApproval
-approval_id: approval/run-.../read
-```
-
-After approval, `workflow-os inspect <run-id>` exposes the ordered history:
-
-```text
-RunCreated -> PolicyDecisionRecorded -> ApprovalRequested -> ApprovalGranted
--> RunResumed -> SkillInvocationStarted -> SkillInvocationSucceeded
--> RunCompleted
-```
-
-For a qualifying low-risk local path, proportional governance can proceed
-without an approval interruption while still persisting the governed check
-result and report:
-
-```text
-status: Completed
-governance: quiet_success
-report: persisted report/run-...
-inspect: workflow-os inspect run-...
-```
-
-That is the core product loop: execution stays flexible inside a governed work
-envelope, while the exact authority-to-execution relationship and the next
-lawful action remain recoverable. Evidence posture, side-effect records, and
-completion claims make that continuity inspectable.
+Expect recorded adapter events, not a live GitHub call or a WorkReport.
+[Try all five scenarios](examples/README.md), including an interrupted
+invocation with no confirmed outcome.
 
 ## How It Works
 
 ```text
-person / agent / harness
-  -> Workflow OS: intent, current authority, durable state and admission
-  -> executor or enforcement substrate
-  -> provider effect (where supported)
-  -> Workflow OS: observation, reconciliation and proof
+Person, agent or automation using an existing runner
+                   | explicit CLI or native SDK call
+                   v
+            Workflow OS kernel <----> durable run state
+          policy, checks, approval       |
+                   | if admitted         | inspect from another process
+                   v                     v
+       Registered handler or adapter   Operator / reviewer
+                   |
+                   v
+       Local inputs or supported target
 ```
 
-For each material action, Workflow OS:
+Workflow OS checks work routed through supported paths. It does not intercept
+arbitrary tool calls. The executor performs the action. The kernel records
+the result it receives. An invocation start alone cannot prove what a
+target accepted. An operator may need a separate, authorized observation
+before deciding whether to proceed, wait, reconcile or stop.
 
-1. validates the workflow and policy;
-2. binds the run to immutable definitions and inputs;
-3. evaluates authority, checks, evidence, and approval requirements;
-4. proceeds quietly, discloses, blocks for approval, or denies;
-5. records durable events and supported side-effect outcomes; and
-6. on supported paths, produces an inspectable WorkReport and derives the next
-   permitted action.
+For platform teams, this keeps three decisions distinct:
 
-Workflow OS does not model every reasoning step or tool-selection edge. The
-agent remains free to explore inside the authorized envelope. The kernel
-governs the boundaries where work consumes authority, changes durable state,
-invokes a capability, creates a side effect, or claims completion.
+- **Procedure:** who can define, review, promote or retire this workflow?
+- **Invocation:** was this exact action allowed on these inputs, and is it still allowed?
+- **Outcome:** what was attempted, what was recorded and what did the target independently confirm?
 
-The [planned continuation profile](docs/implementation-plans/durable-authority-continuation-profile-plan.md)
-requires a replacement to authenticate independently and the kernel to
-re-resolve authority against current facts and the exact operation. A signed
-record can prove history, not grant a new effect. A transcript, summary, old
-approval, portable envelope, or reusable provider credential is not a handoff
-of authority.
+Keeping those distinctions through interruption is **continuity of authority**.
+A [replacement executor](docs/implementation-plans/durable-authority-continuation-profile-plan.md)
+needs current authority. A transcript, prior approval, run ID or signature
+cannot grant it.
+
+## Evidence And Status
+
+| Scope | What you can rely on |
+| --- | --- |
+| [Published CLI preview](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.2) | Local onboarding, policy gates, approvals, durable history and governed project-validation reports on the generated path. |
+| Experimental source integrations | [Python callbacks](packages/sdk-python/README.md) embed Rust Core. [TypeScript](packages/sdk-typescript/) supports contract authoring, not another executor. |
+| Storage | The CLI uses local files by default. SQLite migration and activation are explicit. Shared PostgreSQL has separate conformance and single-tenant no-write hosted tests, not production availability guarantees. |
+| Demonstrated, not bundled | An evaluator-built Codex-to-LangGraph trial used synthetic identities. Denial and changed facts stopped the bounded effect. |
+| Planned proof | [Codex to Claude Desktop](ROADMAP.md#cross-harness-exit-criteria): distinct authenticated principals, one accepted effect, interrupted acknowledgement and independent reconciliation without resending. Not yet accepted. |
+
+See [public download verification](docs/release/RELEASE_PROCESS.md#public-download-evidence),
+[reproducible checks and limits](examples/README.md#evidence-and-limits)
+and the [current product contract](docs/user-guide/current-product-contract.md).
 
 ## Why Workflow OS
 
@@ -199,90 +194,6 @@ The distinction is deliberate:
 - **Low risk does not mean no record.** Proportional governance can proceed
   quietly while preserving an inspectable governance and evidence-reference
   trail.
-
-## Install And Try It
-
-Published preview archives and checksums are available on the
-[GitHub prerelease](https://github.com/rcs2153/workflow-os/releases/tag/v0.4.0-preview.2) for macOS arm64 and Linux x86-64 musl.
-Use preview.2 rather than preview.1: the newer package includes dependency
-remediation and its [public downloads were verified](docs/release/0.4.0-preview.2_PUBLICATION.md#verified-public-downloads).
-Download the archive and its matching `.sha256` file, verify the checksum,
-and follow the extracted README. The native binaries need neither Rust nor
-Node.js. The older `0.2.0-preview.1` and `0.3.0-preview.1` releases have
-only GitHub-generated source archives.
-
-**Preview.2 authoring notice:** a non-authorizing steward review can display
-contradictory `approval_allows` wording. `not_authorized` means no promotion
-authority. Keep the draft inactive; do not rely on the conflicting wording
-or proceed to promotion. The [observed limitation and source fix](docs/release/0.4.0-preview.2_PUBLICATION.md#shipped-authoring-review-limitation)
-are recorded separately; the published package does not contain that fix.
-
-With the default archive installation:
-
-```sh
-export WORKFLOW_OS="$HOME/.local/bin/workflow-os"
-"$WORKFLOW_OS" --version
-```
-
-See the [download verification policy](docs/release/RELEASE_PROCESS.md#public-download-evidence).
-
-### Build From Source
-
-- Rust stable
-- Node.js 20 for repository checks and SDK development
-
-Build the current CLI from source:
-
-```sh
-git clone https://github.com/rcs2153/workflow-os.git
-cd workflow-os
-cargo build --release -p workflow-cli --bin workflow-os
-export WORKFLOW_OS="$PWD/target/release/workflow-os"
-```
-
-From a repository you want to govern:
-
-```sh
-cd /path/to/your-repository
-"$WORKFLOW_OS" init-repo-governance --agent codex --dry-run
-"$WORKFLOW_OS" init-repo-governance --agent codex
-"$WORKFLOW_OS" validate
-"$WORKFLOW_OS" first-run
-```
-
-`init-repo-governance` adds a local governance envelope while preserving
-existing unmanaged `AGENTS.md` content. `first-run` safely inspects allowlisted
-repository metadata and reports:
-
-- what governance is already configured;
-- missing ownership, checks, evidence, and side-effect decisions;
-- concrete workflow candidates for the detected repository; and
-- what Workflow OS did not inspect, execute, or change.
-
-It does not read arbitrary source files, execute project commands, contact
-providers, or invent evidence.
-
-To persist one governed local WorkReport for the bounded first-run analysis:
-
-```sh
-"$WORKFLOW_OS" first-run --write-report-artifact
-```
-
-This path validates the generated contract, binds the analysis to immutable
-run identity, executes the declared Workflow OS project-validation check,
-selects the required governance level, and writes one create-only report after
-completion. It still does not execute repository build or test commands, read
-arbitrary source, access the network, or create external side effects.
-
-**Ready to govern a real check?** The experimental [native Python SDK
-guide](docs/sdk/python.md#after-scaffolding-a-second-local-action) shows how
-to review and run a package type-export check without a lockfile, or compare
-an npm lockfile with its manifest. These source examples have their own
-declarations, policy, approval and state. The CLI download does not install
-the SDK, and callbacks do not inherit the scaffold's governance profile.
-
-For a fully local approval and event-history demonstration, see the
-[vertical-slice approval example](examples/vertical-slice-approval/README.md).
 
 ## What Is Implemented
 
@@ -373,14 +284,29 @@ file alone does not give the kernel control of the agent.
 crates/workflow-core/    canonical Rust kernel
 crates/workflow-cli/     local CLI and onboarding
 crates/workflow-hosted/  single-tenant hosted alpha
+packages/sdk-python/     experimental native Python bindings and examples
 packages/sdk-typescript/ spec-authoring helpers
-examples/                portable evaluation projects
+examples/                evaluation paths and evidence limits
 dogfood/                 this repository's governed workflows
 docs/                    contracts, architecture, plans, and reports
 ```
 
 The `dogfood/` workflows govern development of Workflow OS itself. They are
 reference implementations, not defaults installed into downstream projects.
+
+### Build From Source
+
+- Rust stable
+- Node.js 20 for repository checks and SDK development
+
+Build the current CLI from source:
+
+```sh
+git clone https://github.com/rcs2153/workflow-os.git
+cd workflow-os
+cargo build --release -p workflow-cli --bin workflow-os
+export WORKFLOW_OS="$PWD/target/release/workflow-os"
+```
 
 ## Develop
 

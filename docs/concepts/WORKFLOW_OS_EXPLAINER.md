@@ -1,10 +1,13 @@
 # Workflow OS Explainer
 
-Workflow OS is a governance kernel for work performed by agents, humans,
-deterministic programs, and external tools.
+An agent sends an approved request, then disappears before recording the
+answer. Did the target accept it? A replacement may have permission to
+check without permission to send it again.
 
-Its job is not to be the intelligence doing the work. Its job is to make the
-work governable.
+Workflow OS is a governance kernel for work performed by agents, humans,
+deterministic programs and external tools. It separates the decision to
+allow work from the evidence that it happened. [Try a local example](../../examples/README.md)
+to see what a replacement process can recover and where it must stop.
 
 ```text
 Agent executes. Workflow OS governs.

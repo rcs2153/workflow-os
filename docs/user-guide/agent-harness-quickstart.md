@@ -1,81 +1,62 @@
 # Agent Harness Quickstart
 
-This guide explains the intended first-run loop for using Workflow OS with a coding agent such as Codex or Claude Code.
-
-The important shift is:
-
-```text
-Agent executes. Workflow OS governs.
-```
-
-Workflow OS is not just YAML to hand-author and test. The YAML specs are the governed contract that an agent should operate inside. The kernel provides validation, durable run state, policy gates, approval checkpoints, auditability, and report posture while the agent performs repository work under those boundaries.
-
-Use the CLI to enter the supported governance boundary; the harness owns
-execution and the kernel owns admission, authority, durable state and recovery.
-When a process is replaced, recover the existing run from that state before
-deciding whether to wait, request approval, inspect or reconcile. Do not recover
-permission from a prompt summary or start a second run merely because the first
-executor is gone. Try the [local process replacement example](../../examples/vertical-slice-approval/README.md#recover-from-a-new-process).
-The [experimental native Python SDK](../../packages/sdk-python/README.md) is
-available in source for supported Python bindings; this guide uses the CLI.
-
-You do not need the Workflow OS repository's `dg/*` dogfood workflows in your own project. They are internal benchmark workflows for building Workflow OS itself. New and existing repos should start from the scaffold and first-run path below.
-
-The agent keeps its speed and flexibility. Workflow OS makes the work inspectable. The kernel should not force the agent to model every internal reasoning edge; it should present the steps, gates, stops, approvals, evidence requirements, side-effect disclosures, validation/check obligations, handoffs, and reports that make autonomous work reviewable.
-
-This guide does not add runtime automation. It does not implement recursive agents, agent swarms, hosted execution, writes, automatic local checks, CLI report rendering, workflow schema changes, or Level 3/4 autonomy.
-
-For normal repository adoption, start with `workflow-os init-repo-governance`
-and `workflow-os first-run` in the user's own repo. Workflow OS's `dg/*`
-dogfood workflows remain useful for learning how this repository governs its
-own build, but they are not downstream defaults and should not be copied into a
-user project as plug-and-play assets. The first existing-repo governance
-scaffold is implemented as documented in [Existing Repo Governance Onboarding
-Plan](../implementation-plans/existing-repo-governance-onboarding-plan.md).
-First-run Governed Work Pattern reporting posture is implemented as
-`workflow-os first-run`, which emits a bounded report-ready context without
-running workflows or writing artifacts. One separate explicit opt-in command,
-`workflow-os first-run --write-report-artifact`, runs the exact generated
-first-run contract and persists a governed local `WorkReport` artifact.
-
-## When To Use This
-
-Use this flow when you want an AI coding agent to help with repository work while Workflow OS governs the task.
-
-Good fits:
-
-- planning a bounded implementation phase;
-- editing documentation under an approved scope;
-- implementing a narrow kernel feature after a plan is accepted;
-- running validation commands and reporting results;
-- gathering evidence and report context without slowing every agent action;
-- preserving explicit approval checkpoints and final work reports.
-
-Do not use this flow to bypass policy, approvals, validation, human review, or the repository engineering standard.
+**Agent executes. Workflow OS governs.** Start with a local project check
+that can finish without interrupting you. Your agent still owns ordinary
+edits and tool calls. Adding instruction files does not intercept them.
 
 ## One-Minute Setup
 
-From the repository root, build the local CLI:
+[Verify and install the preview.2 archive](../../README.md#install-and-try-it).
+From a disposable copy of your own repository, without a Workflow OS
+project, use the installed binary. Change the absolute path if you chose
+a different installation directory.
 
 ```sh
-cargo build -p workflow-cli --bin workflow-os
+export WORKFLOW_OS="$HOME/.local/bin/workflow-os"
+"$WORKFLOW_OS" --version
+"$WORKFLOW_OS" init-repo-governance --agent codex --dry-run
 ```
 
-For a normal existing repository that is not already a Workflow OS project, initialize a minimal local governance envelope first:
+Review the proposed files before continuing. The scaffold preserves unmanaged
+`AGENTS.md` guidance. No source checkout, SDK or `dg/*` workflow is required.
 
 ```sh
-target/debug/workflow-os init-repo-governance
-target/debug/workflow-os validate
-target/debug/workflow-os first-run
-target/debug/workflow-os first-run --write-report-artifact
-target/debug/workflow-os --mock-all-local-skills run local/first-run-governance
+"$WORKFLOW_OS" init-repo-governance --agent codex
+"$WORKFLOW_OS" validate
+"$WORKFLOW_OS" first-run
 ```
 
-The `first-run` command produces the immediate ledger/report posture: missing evidence, skipped checks, unsupported side effects, bounded risks, and review-only workflow recommendations. The explicit `run` command remains separate and pauses for approval. The generated skill is a mockable placeholder until a real local handler is implemented, registered, and reviewed.
+The summary uses bounded metadata. Recommendations are inactive. For
+a **new** analysis with a real local WorkReport, run:
 
-`first-run --write-report-artifact` is different from both commands. It is an
-explicit local artifact path for the exact generated scaffold only. It binds
-the same bounded first-run analysis and one-use local request to the immutable
+```sh
+"$WORKFLOW_OS" first-run --write-report-artifact
+```
+
+Save the run ID. In the same project, substitute it for `YOUR_RUN_ID`:
+
+```sh
+"$WORKFLOW_OS" inspect YOUR_RUN_ID
+```
+
+A qualifying quiet success shows a completed run with one report. Check
+the actual result before continuing. This validates the Workflow OS project,
+not the application's test suite. The [optional mock approval demo](../../examples/vertical-slice-approval/README.md)
+is separate; mock completion does not establish application work.
+
+**Preview.2:** if a steward decision says `not_authorized`, leave the draft
+inactive even if the wording conflicts. See the [shipped limitation](../release/0.4.0-preview.2_PUBLICATION.md#shipped-authoring-review-limitation).
+
+## When To Use This
+
+Use this path to review what an agent should check, what remains unassigned
+and which procedures you might want to adopt. A replacement must inspect the
+same run before acting. A prompt summary cannot renew a permission. See
+[process replacement](../../examples/vertical-slice-approval/README.md#recover-from-a-new-process)
+or [govern a Python function separately](../sdk/python.md).
+
+The explicit report command binds
+the bounded first-run analysis and one-use local request to the immutable
 run, executes the declared authoritative project-validation profile, and lets
 Core select quiet, visible, approval-required, or denied posture. Exact
 complete low-risk facts can persist one create-only report artifact without a
@@ -93,23 +74,39 @@ the original ID. A completed run returns the original analysis, even if
 the current recommendations differ. This includes the `launch-first-run-v1`
 ID suggested in preview.2. Omit the ID to intentionally check current facts.
 
-The scaffold now includes the existing fixed project-validation and
+## Alternative scaffold settings
+
+These are alternatives for new projects, not steps to repeat on your existing project.
+The scaffold includes the fixed project-validation and
 authoritative observe-and-report path by default. The positive compatibility
 spelling produces the same scaffold:
 
 ```sh
-target/debug/workflow-os init-repo-governance --authoritative-governance
+"$WORKFLOW_OS" init-repo-governance --authoritative-governance
 ```
 
 The explicit legacy scaffold remains available through:
 
 ```sh
-target/debug/workflow-os init-repo-governance --no-authoritative-governance
+"$WORKFLOW_OS" init-repo-governance --no-authoritative-governance
 ```
 
 Scaffolding does not execute, infer repository commands, or authorize
 providers or writes. Later runs from the default scaffold use the accepted
 authoritative disclosure, approval, WorkReport, and artifact gates.
+
+## Workflow OS contributors only
+
+Stop here for downstream adoption. The rest of this guide describes the
+Workflow OS source checkout, not commands to run in your own project.
+For material work use the [governed phase runner](self-governed-build-benchmark.md);
+the underlying workflow examples below do not replace its gate or proof requirements.
+
+From the Workflow OS source root, build the local CLI:
+
+```sh
+cargo build -p workflow-cli --bin workflow-os
+```
 
 Validate the self-governance dogfood project:
 
