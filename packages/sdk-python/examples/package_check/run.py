@@ -74,11 +74,14 @@ def declaration(contents):
 
 
 def command(args, action, run_id):
-    return shlex.join([
+    parts = [
         sys.executable, str(HERE / "run.py"), "--repo", str(args.repo.resolve()),
         "--check", args.check,
-        "--work", str(args.work.resolve()), action, run_id,
-    ])
+        "--work", str(args.work.resolve()), action,
+    ]
+    if run_id is not None:
+        parts.append(run_id)
+    return shlex.join(parts)
 
 
 def inspection_id(work):
@@ -98,6 +101,15 @@ def run(args):
     project = args.work / "project"
     workflow = project / "workflows/check.workflow.yml"
     if args.command == "start":
+        # Recovery must not depend on today's checkout or read an unknown directory.
+        if args.work.is_symlink():
+            raise ValueError("Expected a new private work directory")
+        if args.work.is_dir():
+            raise ValueError(
+                "Work directory already exists. No new run started. "
+                "Only inspect if this is your original trusted directory.\n"
+                f"Inspect: {command(args, 'inspect', None)}"
+            )
         contents = snapshot(args.repo, check)
         args.work.mkdir(mode=0o700)  # A new directory per logical operation.
         if is_types:
@@ -132,7 +144,10 @@ def run(args):
 
     pending = kernel.inspect(args.run_id)
     if pending.status != "waiting_for_approval" or not pending.presentation:
-        raise ValueError("Not waiting for review; inspect the run instead")
+        raise ValueError(
+            "No review available. No decision submitted.\n"
+            f"Inspect: {command(args, 'inspect', pending.run_id)}"
+        )
 
     def require_pending():
         # Both reads are inspections of the same run. Never transfer an answer
