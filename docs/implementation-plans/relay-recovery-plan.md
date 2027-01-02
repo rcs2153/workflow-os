@@ -31,6 +31,11 @@ whether Relay may decide it. No Core dependency on Relay, new state machine
 or public interface follows. If a required fact is missing, record that
 limit before proposing any change to Core.
 
+The [source admission review](../concepts/RELAY_LOCK_CHECK_ADMISSION_REVIEW.md)
+pins the baseline and a preliminary answer key. It does not authorize a
+build or a trial. In particular, score histories that look identical the
+same way unless the reader receives a separate current observation.
+
 At admission name the SDK maintainer for the comparison and a reviewer
 independent of the implementation for the answer key. Require a separate
 scope, pinned example and matching

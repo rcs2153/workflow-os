@@ -123,7 +123,12 @@ approval or silently turn a human requirement into delegated permission.
 
 #### Parallel decision: Relay (not admitted for implementation)
 
-**Earliest opening: the next admission review.** A1 has a [source baseline](docs/sdk/python.md#integration-baseline)
+**Ready for a separate comparison decision now.** The
+[admission review](docs/concepts/RELAY_LOCK_CHECK_ADMISSION_REVIEW.md)
+found that a replacement can distinguish denial from a failed invocation
+but cannot detect changed inputs from the saved run alone. Use that limit
+as a control, not a reason to build new Core infrastructure.
+A1 has a [source baseline](docs/sdk/python.md#integration-baseline)
 and [lost-start case](https://github.com/rcs2153/workflow-os/pull/1040);
 D has a [prompt comparison](docs/sdk/python.md#prompt-comparison).
 Neither is a human recovery benchmark. A2's [defer decision](docs/concepts/GITHUB_SAFE_OUTPUT_AUTHORIZATION_ASSESSMENT.md)
