@@ -1,6 +1,6 @@
 # Workflow OS Roadmap
 
-**December 31, 2026.** Help a team govern one action it already performs.
+**January 1, 2027.** Help a team govern one action it already performs.
 Prove a different executor can recover that work without inheriting stale
 permission or repeating a change. Measure whether the team comes back.
 
@@ -121,6 +121,19 @@ disclosures or required checks. Test changed facts, missing evidence, denial,
 expiry and revocation. Never present an unmet prerequisite as an actionable
 approval or silently turn a human requirement into delegated permission.
 
+#### Parallel decision: Relay (not admitted for implementation)
+
+**Earliest opening: the next admission review.** A1 has a [source baseline](docs/sdk/python.md#integration-baseline)
+and [lost-start case](https://github.com/rcs2153/workflow-os/pull/1040);
+D has a [prompt comparison](docs/sdk/python.md#prompt-comparison).
+Neither is a human recovery benchmark. A2's [defer decision](docs/concepts/GITHUB_SAFE_OUTPUT_AUTHORIZATION_ASSESSMENT.md)
+stands. No new integration, live handoff or v1 decision is needed to
+evaluate a local read. Before starting, separately admit and approve
+[one read-only comparison](docs/implementation-plans/relay-recovery-plan.md#first-slice--recover-one-package-check)
+with a named owner, reviewer, pinned inputs and stop conditions.
+With spare capacity it can run alongside A and D. It does not displace
+ready A-D work, depend on their completion or block them or a release.
+
 #### Scoped V1 Decision And Later Priorities
 
 **Queued, not declared.** After C and the required local evidence, the
@@ -220,6 +233,35 @@ authenticated replacement can re-resolve current work authority and safely
 reconcile an exact effect across different execution stacks. Comparative
 evaluation, reasoning lineage, OpenShell expansion, broad writes, federation,
 nested harnesses, and production hosting remain later work.
+
+### Relay — independent product initiative
+
+**Proposed product, not a Core subsystem.** Give a replacement operator
+and an agent consistent answers within their access. Which work is this?
+What happened? What can I safely do next, and why? Relay would be the human
+and agent interface over authorized reads. Workflow OS remains the durable
+continuity-of-authority layer. The harder test is a new executor **and**
+changed requirements: preserve valid work, challenge stale permission and
+account for prior effects without a transcript, second ledger or new runtime.
+
+Start with the [lost-start comparison and interface contract](docs/implementation-plans/relay-recovery-plan.md).
+The source Python example already finds a run. Compare a new operator using
+today's inspection tools with one using Relay, including missing inputs and
+an ID written before dispatch. Require correct, cited decisions, no new
+authority and half the median investigation time. Keep a simpler CLI fix if
+it matches the result. The first slice needs no graph or kernel expansion.
+
+Only pursue [Rebase Work](docs/implementation-plans/relay-recovery-plan.md#when-a-requirement-changes)
+if operators repeatedly redo valid work or miss stale dependencies. First
+test an explanation of change against manual steering and current Core.
+Treat a work graph as a derived view until a flat comparison demonstrably
+falls short. The [Autonomy Scheduler](docs/concepts/RELAY_AND_INTERVENTION_RESEARCH.md)
+is a separate research hypothesis, not a dependency or a delivery item.
+
+The [Active Delivery Queue](#active-delivery-queue) remains the sole sequence.
+A1 and D supply comparison cases only. Each evaluation needs separate admission
+and approval. All adoption, security, host, cross-harness, release and post-v1
+gates stand. No outreach, configuration change, execution or write is granted.
 
 ### Separate Release Lane
 
