@@ -12,9 +12,9 @@ use super::{
     immutable_continuation_workflow, immutable_run_bundle_execution_posture,
     invocation_idempotency_key, load_validated_project_bundle,
     persist_or_validate_immutable_run_bundle, trusted_host_admission_suffix,
-    validate_immutable_run_bundle_matches_plan, Action, ActorId, ApprovalDecision,
-    ApprovalDecisionKind, ApprovalRequest, Capability, CorrelationId, EventBuilder, EventLogStore,
-    ExecutionPlan, LocalApprovalDecisionRequest, LocalApprovalPresentationDecisionRequest,
+    validate_immutable_run_bundle_matches_plan, Action, ActorId, ApprovalDecisionKind,
+    ApprovalPresentationId, ApprovalRequest, Capability, CorrelationId, EventBuilder,
+    EventLogStore, ExecutionPlan, LocalApprovalPresentationDecisionRequest,
     LocalExecutionBeforeSkillInvocationCheckpointInputs, LocalExecutionRequest,
     LocalExecutionWithImmutableRunBundleRequest, LocalExecutor, LocalSkillRegistry,
     PolicyEffectSet, PolicyEvaluationContext, ProjectValidationCapability, RedactionMetadata,
@@ -289,6 +289,53 @@ pub fn execute_github_repository_metadata_fixture(
     execute_fixture_attempt(backend, request, &run)
 }
 
+/// A grant review requires the exact payload. A refusal needs no provider input.
+#[derive(Clone, Copy)]
+pub enum GitHubRepositoryMetadataFixtureReview<'a> {
+    /// Check the current fixture against the original approval context.
+    Grant(&'a str),
+    /// Check only the pending gate and proof, never eligibility to grant.
+    Deny,
+}
+
+/// Read-only prompt preflight. Success is not authority; the actual decision
+/// must still pass its own checks against current inputs and state.
+///
+/// # Errors
+///
+/// Rejects a superseded step, missing or stale presentation, or (for a
+/// grant) a changed fixture, immutable bundle or resume context.
+pub fn check_github_repository_metadata_fixture_approval_context(
+    backend: &SqliteStateBackend,
+    project_root: &std::path::Path,
+    run_id: &WorkflowRunId,
+    approval_id: &str,
+    presentation_id: &ApprovalPresentationId,
+    max_age: std::time::Duration,
+    review: GitHubRepositoryMetadataFixtureReview<'_>,
+) -> Result<(), WorkflowOsError> {
+    let registry = LocalSkillRegistry::new();
+    let executor = LocalExecutor::new(backend, &registry);
+    let run = backend.rehydrate_run(run_id)?;
+    let approval = executor.pending_step_with_proof(&run, approval_id, presentation_id, max_age)?;
+    if let GitHubRepositoryMetadataFixtureReview::Grant(fixture) = review {
+        let builder = EventBuilder::from_snapshot(
+            &run.snapshot,
+            approval.correlation_id.clone(),
+            approval.requested_by.clone(),
+        );
+        validate_granted_fixture_approval_context(
+            backend,
+            &run,
+            project_root,
+            approval,
+            &builder,
+            fixture,
+        )?;
+    }
+    Ok(())
+}
+
 /// Records one approval decision for the exact fixture operation without
 /// entering the provider. A granted decision makes a later `run` invocation
 /// eligible for fresh Core reassessment and atomic admission.
@@ -332,9 +379,8 @@ pub fn decide_github_repository_metadata_fixture_approval(
             validate_granted_fixture_approval_context(
                 backend,
                 &run,
-                &approval_request,
+                &approval_request.project_root,
                 &approval,
-                &decision,
                 &builder,
                 fixture_json,
             )?;
@@ -380,13 +426,12 @@ pub fn decide_github_repository_metadata_fixture_approval(
 fn validate_granted_fixture_approval_context(
     backend: &SqliteStateBackend,
     run: &WorkflowRun,
-    request: &LocalApprovalDecisionRequest,
+    project_root: &std::path::Path,
     approval: &ApprovalRequest,
-    decision: &ApprovalDecision,
     builder: &EventBuilder,
     fixture_json: &str,
 ) -> Result<(), WorkflowOsError> {
-    validate_existing_fixture_run(backend, run, &request.project_root, fixture_json)?;
+    validate_existing_fixture_run(backend, run, project_root, fixture_json)?;
     let actor = run
         .events
         .first()
@@ -398,10 +443,10 @@ fn validate_granted_fixture_approval_context(
         .ok_or_else(|| fixture_error("step_missing", "fixture approval step is unavailable"))?;
     let commitment = github_repository_metadata_resolved_context_commitment(
         &LocalExecutionRequest {
-            project_root: request.project_root.clone(),
+            project_root: project_root.to_path_buf(),
             workflow_id: run.snapshot.identity.workflow_id.clone(),
             run_id: Some(run.snapshot.identity.run_id.clone()),
-            correlation_id: decision.correlation_id.clone(),
+            correlation_id: builder.correlation_id.clone(),
             actor,
             before_skill_invocation_checkpoints:
                 LocalExecutionBeforeSkillInvocationCheckpointInputs::default(),
@@ -415,7 +460,7 @@ fn validate_granted_fixture_approval_context(
         Some(&fixture_context_commitment(fixture_json)?),
     )?;
     LocalExecutor::<SqliteStateBackend>::prepare_resume_execution(
-        &request.project_root,
+        project_root,
         builder,
         approval,
         &ProjectValidationCapability::Default,

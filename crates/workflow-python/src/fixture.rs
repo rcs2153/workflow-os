@@ -1,15 +1,17 @@
 //! The existing fixture-only Core path, without CLI text or subprocesses.
 use super::{
     approval, bundle_inputs, error, execution, open_state, presentation, required, Operation,
-    Request,
+    Request, MAX_PRESENTATION_AGE,
 };
 use serde_json::{json, Value};
 use std::fs;
 use workflow_core::{
+    check_github_repository_metadata_fixture_approval_context,
     decide_github_repository_metadata_fixture_approval, execute_github_repository_metadata_fixture,
-    load_project, EventLogStore, GitHubRepositoryMetadataFixtureExecutionRequest,
-    LocalExecutionWithImmutableRunBundleRequest, StateBackend, Timestamp, WorkflowOsError,
-    WorkflowRunId, WorkflowRunStatus,
+    load_project, ApprovalPresentationId, EventLogStore,
+    GitHubRepositoryMetadataFixtureExecutionRequest, GitHubRepositoryMetadataFixtureReview,
+    LocalExecutionWithImmutableRunBundleRequest, SqliteStateBackend, StateBackend, Timestamp,
+    WorkflowOsError, WorkflowRunId, WorkflowRunStatus,
 };
 
 pub(super) fn dispatch(request: &Request) -> Result<Value, WorkflowOsError> {
@@ -86,10 +88,8 @@ pub(super) fn dispatch(request: &Request) -> Result<Value, WorkflowOsError> {
         )?)?)?,
         Operation::Validate => return Ok(json!({"valid": true})),
         Operation::CheckApprovalContext => {
-            return Err(error(
-                "python.fixture.unsupported",
-                "Local approval preflight does not apply to provider fixtures",
-            ))
+            check_approval_context(&backend, request)?;
+            return Ok(json!({}));
         }
     };
     let presentation = if run.snapshot.status == WorkflowRunStatus::WaitingForApproval {
@@ -104,6 +104,31 @@ pub(super) fn dispatch(request: &Request) -> Result<Value, WorkflowOsError> {
     };
     Ok(
         json!({"run": run, "presentation": presentation, "outputs": [], "provider_posture": posture}),
+    )
+}
+
+fn check_approval_context(
+    backend: &SqliteStateBackend,
+    request: &Request,
+) -> Result<(), WorkflowOsError> {
+    let fixture;
+    let review = if request.deny {
+        GitHubRepositoryMetadataFixtureReview::Deny
+    } else {
+        fixture = read_fixture(request)?;
+        GitHubRepositoryMetadataFixtureReview::Grant(&fixture)
+    };
+    check_github_repository_metadata_fixture_approval_context(
+        backend,
+        &request.project_dir,
+        &WorkflowRunId::new(required(request.run_id.as_deref(), "run_id")?)?,
+        required(request.approval_id.as_deref(), "approval_id")?,
+        &ApprovalPresentationId::new(required(
+            request.presentation_id.as_deref(),
+            "presentation_id",
+        )?)?,
+        MAX_PRESENTATION_AGE,
+        review,
     )
 }
 
