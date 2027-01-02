@@ -1,11 +1,16 @@
 """Behavior tests against the compiled Rust extension, with synthetic approvals."""
+from contextlib import redirect_stdout
+import io
 import json
 import os
 from pathlib import Path
+import runpy
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -14,6 +19,7 @@ from workflow_os import _native
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = "example/github-repository-metadata-fixture"
+AGENT = ROOT / "packages/sdk-python/examples/agent.py"
 
 
 class KernelTests(unittest.TestCase):
@@ -81,6 +87,125 @@ class KernelTests(unittest.TestCase):
         with self.assertRaises(WorkflowError):
             self.decide(run)
         self.assertEqual(self.client.inspect(run.run_id).events, run.events)
+
+    def test_fixture_preflight_checks_proof_without_reserving_or_writing(self):
+        pending = self.client.run(FIXTURE)
+        proof = pending.presentation["presentation_id"]
+        database = self.state / "github-repository-metadata.sqlite3"
+        before = database.read_bytes()
+
+        def check(presentation=proof, deny=False):
+            return self.new_client().check_fixture_approval_context(
+                pending.run_id, pending.approval_id, presentation_id=presentation, deny=deny)
+
+        for deny in (False, True):
+            self.assertIsNone(check(deny=deny))
+            with self.assertRaises(WorkflowError) as missing:
+                check("presentation/not-on-file", deny=deny)
+            self.assertEqual(missing.exception.code, "approval_presentation_enforcement.proof_missing")
+        self.assertEqual(database.read_bytes(), before)
+        self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
+        denied = self.decide(pending, deny=True)
+        for deny in (False, True):
+            with self.assertRaises(WorkflowError) as stale:
+                check(deny=deny)
+            self.assertEqual(stale.exception.code, "executor.approval.not_waiting")
+        self.assertEqual(self.client.inspect(pending.run_id).events, denied.events)
+
+    def test_fixture_review_blocks_changed_or_missing_input_but_keeps_explicit_refusal(self):
+        pending = self.client.run(FIXTURE)
+        path = self.project / "fixtures/github/repository.json"
+        policy = self.project / "policies/read.policy.yml"
+        original = policy.read_text()
+        cmd = [sys.executable, str(AGENT), "--project", str(self.project),
+               "--state", str(self.state), "review", pending.run_id]
+        for change in ("policy", "payload", "missing"):
+            code = "executor.approval.resume_context_mismatch"
+            if change == "policy":
+                policy.write_text(original.replace("External Read", "Modified read"))
+            elif change == "payload":
+                policy.write_text(original)
+                path.write_text(path.read_text().replace('"main"', '"changed"'))
+            else:
+                path.unlink()
+                code = "python.fixture.unavailable"
+            result = subprocess.run(cmd, input="approve\nMust not run\n", text=True,
+                                    capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 3, result.stderr)
+            self.assertIn(code, result.stdout)
+            self.assertNotIn("Human decision", result.stdout)
+            self.assertNotIn("Reason:", result.stdout)
+            self.assertNotIn("requested_action", result.stdout)
+            inspect = shlex.split(result.stdout.split("Inspect: ")[1].splitlines()[0])
+            history = json.loads(subprocess.check_output(inspect, text=True, timeout=30))
+            self.assertEqual(history["events"], list(pending.events))
+            deny = shlex.split(result.stdout.split("To explicitly deny instead: ")[1])
+            self.assertEqual(deny[-2:], ["deny", pending.run_id])
+        refused = subprocess.run(deny, input="approve\nMust not run\n", text=True,
+                                 capture_output=True, timeout=30)
+        self.assertEqual(refused.returncode, 3)
+        self.assertNotIn("Reason:", refused.stdout)
+        self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
+        output = subprocess.check_output(deny, input="deny\nSynthetic refusal\n", text=True, timeout=30)
+        self.assertIn("Historical request only", output)
+        self.assertIn("Human decision [deny/cancel]", output)
+        events = json.dumps(self.client.inspect(pending.run_id).events)
+        self.assertEqual(events.count("ApprovalDenied"), 1)
+        self.assertNotIn("SkillInvocationRequested", events)
+
+    def test_fixture_superseded_during_review_offers_neither_reason_nor_denial(self):
+        pending = self.client.run(FIXTURE)
+        review = runpy.run_path(str(AGENT))["review"]
+        output = io.StringIO()
+
+        def answer(prompt):
+            self.assertIn("Human decision", prompt)
+            self.decide(pending, deny=True, client=self.new_client())
+            return "approve"
+
+        with patch("builtins.input", side_effect=answer), redirect_stdout(output), \
+             self.assertRaises(SystemExit) as stopped:
+            review(self.client, SimpleNamespace(command="review", run_id=pending.run_id))
+        self.assertEqual(stopped.exception.code, 3)
+        self.assertIn("executor.approval.not_waiting", output.getvalue())
+        self.assertNotIn("To explicitly deny", output.getvalue())
+        events = json.dumps(self.client.inspect(pending.run_id).events)
+        self.assertEqual(events.count("ApprovalDenied"), 1)
+        self.assertNotIn("ApprovalGranted", events)
+        self.assertNotIn("SkillInvocationRequested", events)
+
+    def test_fixture_change_at_decision_stops_before_reason(self):
+        pending = self.client.run(FIXTURE)
+        path = self.project / "fixtures/github/repository.json"
+        review = runpy.run_path(str(AGENT))["review"]
+
+        def answer(prompt):
+            self.assertIn("Human decision", prompt)
+            path.unlink()
+            return "approve"
+
+        with patch("builtins.input", side_effect=answer), redirect_stdout(io.StringIO()), \
+             self.assertRaises(SystemExit) as stopped:
+            review(self.client, SimpleNamespace(command="review", run_id=pending.run_id))
+        self.assertEqual(stopped.exception.code, 3)
+        self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
+
+    def test_fixture_change_during_reason_rejected_at_real_decision(self):
+        pending = self.client.run(FIXTURE)
+        path = self.project / "fixtures/github/repository.json"
+        review = runpy.run_path(str(AGENT))["review"]
+
+        def answer(prompt):
+            if "Reason:" in prompt:
+                path.write_text(path.read_text().replace('"main"', '"changed"'))
+                return "Synthetic approval"
+            return "approve"
+
+        with patch("builtins.input", side_effect=answer), redirect_stdout(io.StringIO()), \
+             self.assertRaises(WorkflowError) as stopped:
+            review(self.client, SimpleNamespace(command="review", run_id=pending.run_id))
+        self.assertEqual(stopped.exception.code, "executor.approval.resume_context_mismatch")
+        self.assertEqual(self.client.inspect(pending.run_id).events, pending.events)
 
     def test_fixture_drift_rejected_after_approval(self):
         run = self.client.run(FIXTURE)
@@ -261,7 +386,7 @@ print(json.dumps({'status': run.status, 'approval_id': run.approval_id}))
         waiting = dict(line.split(": ", 1) for line in invoke("start").splitlines())
         run_id = waiting["run_id"]
         self.assertEqual(waiting["status"], "waiting_for_approval")
-        self.assertEqual(waiting["next_action"], f"review {run_id} for a human decision")
+        self.assertEqual(waiting["next_action"], f"review {run_id} to check current eligibility")
         self.assertNotIn("events", waiting)
         expected = self.client.status(run_id)
         self.assertEqual(waiting["approval_id"], expected.approval_id)

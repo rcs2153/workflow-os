@@ -304,6 +304,15 @@ pub use executor::{
     TrustedHostThreeStepNoWriteAdmissionRequest, TrustedHostThreeStepNoWriteProfileRegistry,
     TrustedHostTwoStepNoWriteAdmissionRequest, TrustedHostTwoStepNoWriteProfileRegistry,
 };
+#[cfg(feature = "trusted-host-application-spi")]
+#[doc(hidden)]
+pub use executor::{
+    check_github_repository_metadata_fixture_approval_context,
+    decide_github_repository_metadata_fixture_approval, execute_github_repository_metadata_fixture,
+    GitHubRepositoryMetadataFixtureExecutionPosture,
+    GitHubRepositoryMetadataFixtureExecutionRequest,
+    GitHubRepositoryMetadataFixtureExecutionResult, GitHubRepositoryMetadataFixtureReview,
+};
 pub use executor::{
     compose_github_pr_comment_live_sandbox_event_proof,
     compose_github_pr_comment_live_sandbox_runtime,
@@ -441,14 +450,6 @@ pub use executor::{
     LocalSelectedProjectValidationResolvedContextRequest,
     LocalSelectedProjectValidationResolvedContextRouteResult, LocalSkillRegistry,
     LocalTimeoutPolicy, SkillHandler, SkillInput, SkillOutput,
-};
-#[cfg(feature = "trusted-host-application-spi")]
-#[doc(hidden)]
-pub use executor::{
-    decide_github_repository_metadata_fixture_approval, execute_github_repository_metadata_fixture,
-    GitHubRepositoryMetadataFixtureExecutionPosture,
-    GitHubRepositoryMetadataFixtureExecutionRequest,
-    GitHubRepositoryMetadataFixtureExecutionResult,
 };
 pub use external_action_authorization::{
     compute_external_action_approval_scope_commitment, derive_external_action_successor_binding,

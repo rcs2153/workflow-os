@@ -109,6 +109,16 @@ class WorkflowOS:
         self._request("check_approval_context", run_id=run_id,
                       approval_id=approval_id, presentation_id=presentation_id)
 
+    def check_fixture_approval_context(self, run_id: str, approval_id: str, *,
+                                       presentation_id: str, deny: bool = False) -> None:
+        """Read-only fixture review. Denial checks the gate and proof without
+        requiring the fixture. Neither result grants authority or reserves the gate.
+        """
+        if self.mode != "github_repository_metadata_fixture":
+            raise ValueError("Fixture approval checks require fixture mode")
+        self._request("check_approval_context", run_id=run_id, approval_id=approval_id,
+                      presentation_id=presentation_id, deny=deny)
+
     def approve(self, run_id: str, approval_id: str, *, presentation_id: str, actor: str,
                 reason: str, deny: bool = False) -> Run:
         """Record an explicit human decision. Do not expose this as a model tool.

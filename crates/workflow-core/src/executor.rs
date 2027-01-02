@@ -15,10 +15,11 @@ mod github_repository_atomic_lifecycle;
 mod github_repository_fixture_execution;
 #[cfg(feature = "trusted-host-application-spi")]
 pub use github_repository_fixture_execution::{
+    check_github_repository_metadata_fixture_approval_context,
     decide_github_repository_metadata_fixture_approval, execute_github_repository_metadata_fixture,
     GitHubRepositoryMetadataFixtureExecutionPosture,
     GitHubRepositoryMetadataFixtureExecutionRequest,
-    GitHubRepositoryMetadataFixtureExecutionResult,
+    GitHubRepositoryMetadataFixtureExecutionResult, GitHubRepositoryMetadataFixtureReview,
 };
 #[allow(dead_code)]
 mod github_repository_read_composition;
@@ -8250,6 +8251,29 @@ where
         max_age: Duration,
     ) -> Result<(), WorkflowOsError> {
         let run = self.backend.rehydrate_run(run_id)?;
+        let approval = self.pending_step_with_proof(&run, approval_id, presentation_id, max_age)?;
+        let builder = EventBuilder::from_snapshot(
+            &run.snapshot,
+            approval.correlation_id.clone(),
+            approval.requested_by.clone(),
+        );
+        Self::prepare_resume_execution(
+            project_root,
+            &builder,
+            approval,
+            &ProjectValidationCapability::Default,
+            None,
+        )?;
+        Ok(())
+    }
+
+    fn pending_step_with_proof<'run>(
+        &self,
+        run: &'run WorkflowRun,
+        approval_id: &str,
+        presentation_id: &ApprovalPresentationId,
+        max_age: Duration,
+    ) -> Result<&'run ApprovalRequest, WorkflowOsError> {
         // event_backed_approval can repair a missing projection. A preview
         // must only consult the authoritative event history.
         let approval = run
@@ -8277,19 +8301,7 @@ where
             Timestamp::now_utc(),
             Some(max_age),
         )?;
-        let builder = EventBuilder::from_snapshot(
-            &run.snapshot,
-            approval.correlation_id.clone(),
-            approval.requested_by.clone(),
-        );
-        Self::prepare_resume_execution(
-            project_root,
-            &builder,
-            approval,
-            &ProjectValidationCapability::Default,
-            None,
-        )?;
-        Ok(())
+        Ok(approval)
     }
 
     /// Applies a local approval decision after opt-in durable presentation

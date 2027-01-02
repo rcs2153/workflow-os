@@ -249,9 +249,26 @@ Copy the resulting `run_id`, then use `review RUN_ID`, `resume RUN_ID`, and
 `inspect RUN_ID` with the same project and state directory. By default the
 example shows a run summary with status and the next step when known. Add
 `--json` after `start`, `resume RUN_ID`, or `inspect RUN_ID` for the full
-structured SDK result, including the snapshot and events. The interactive
-`review` command always displays the complete approval card before taking
-a human decision. The wrapper is now:
+structured SDK result, including the snapshot and events. A saved presentation
+is history, not permission to approve.
+
+`review` checks the current gate, presentation proof and exact fixture context
+before showing the full approval card. It checks the chosen path again before
+asking for a reason. Core checks the actual decision separately. If a grant
+is unavailable, inspect the original run. When the proof still permits a
+refusal, the example also prints a `deny RUN_ID` command. That path displays
+the historical card and accepts only denial or cancellation. It never needs
+the missing fixture. A blocked prompt, cancellation or closed input exits
+**3** without submitting a decision. A competing decision can still win.
+
+In paired local source rehearsals with the same policy and synthetic answers,
+changing the fixture, removing it or changing the policy name reduced prompts
+from two to zero in each case. Each kept all six pending events and added
+none. Unchanged grant and denial each kept two prompts, with nine and eight
+events respectively. Neither decision by itself invoked the fixture adapter.
+These are prompt counts, not time saved or evidence of a human pilot.
+
+The embedding application's grant preflight is:
 
 ```python
 from workflow_os import WorkflowOS
@@ -262,13 +279,10 @@ kernel = WorkflowOS(
     mode="github_repository_metadata_fixture",
 )
 run = kernel.run("example/github-repository-metadata-fixture")
+kernel.check_fixture_approval_context(
+    run.run_id, run.approval_id, presentation_id=run.presentation["presentation_id"]
+)
 print(run.run_id, run.status, run.presentation)
-# Present the complete presentation to a human. Only after their decision:
-run = kernel.approve(run.run_id, run.approval_id,
-                     presentation_id=run.presentation["presentation_id"],
-                     actor="user/reviewer", reason="Reviewed exact fixture read")
-run = kernel.run("example/github-repository-metadata-fixture", run_id=run.run_id)
-print(kernel.inspect(run.run_id).events)
 ```
 
 This mode uses the existing exact GitHub fixture composition, immutable fixture
@@ -324,6 +338,13 @@ state rather than redispatching interrupted arbitrary callbacks.
   database read-only and does not take the SDK writer lock. SQLite may still
   maintain its [WAL coordination files](https://sqlite.org/wal.html#read_only_databases).
 - `run(workflow_id, run_id=None)` starts or reopens the explicit declared work.
+- `check_approval_context(run_id, approval_id, presentation_id=...)` checks
+  local step context. `check_fixture_approval_context(run_id, approval_id,
+  presentation_id=..., deny=False)` checks the GitHub metadata fixture
+  instead. With `deny=True` it checks the pending gate and presentation
+  only, never grant eligibility. Both use a read-only state connection and
+  a 24-hour presentation age limit. Neither reserves a gate, verifies an
+  external identity or revocation service, or replaces decision-time checks.
 - `approve(run_id, approval_id, presentation_id=..., actor=..., reason=..., deny=False)`
   records the decision through Core using the exact presentation shown to the
   reviewer. The application is responsible for actually presenting the record
