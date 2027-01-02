@@ -124,6 +124,14 @@ on that basis. For older directories or a missing or damaged locator, use
 `review` and `deny` always require an explicit ID. Use the original `--repo`
 when reviewing another package.
 
+**Repeated a command after losing a response?** If `start` finds an existing
+work directory, it stops before reading the package, even if the inputs have
+changed. Use the printed `inspect` command only if this is your original
+trusted directory. If `review` or `deny` finds the decision already made,
+it prints an inspection command with the explicit run ID instead of prompting.
+These repeated commands exit **1** without starting work or submitting a
+decision. That exit code describes the command, not the original run's outcome.
+
 Look for one `SkillInvocationSucceeded` in a completed run. Inspection
 does not require the original files or call the checker. Check the printed
 status: a return to the shell with `waiting_for_approval` is not completion.

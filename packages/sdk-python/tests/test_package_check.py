@@ -83,6 +83,61 @@ class PackageCheckTests(unittest.TestCase):
         self.assertIn("ApprovalDenied", json.dumps(terminal.events))
         self.assertEqual(inspect(expected_exit=1), (identity, "status: failed", list(terminal.events)))
 
+    def assert_recovery_hint(self, action, expected):
+        run_id = None if action == "start" else expected.run_id
+        cmd = shlex.split(example.command(self.args, action, run_id))
+        stopped = subprocess.run(cmd, input="approve\nMust not decide\n", text=True,
+                                 capture_output=True, timeout=30)
+        self.assertEqual(stopped.returncode, 1)
+        self.assertEqual(stopped.stdout, "")
+        self.assertIn("\nInspect: ", stopped.stderr)
+        hint = shlex.split(stopped.stderr.split("\nInspect: ", 1)[1])
+        self.assertEqual(hint, shlex.split(example.command(self.args, "inspect", run_id)))
+        recovered = subprocess.run(hint, cwd=self.repo, text=True, capture_output=True, timeout=30)
+        self.assertEqual(recovered.returncode, int(expected.status == "failed"), recovered.stderr)
+        identity, status, events = recovered.stdout.split("\n", 2)
+        self.assertEqual(identity, "run_id: " + expected.run_id)
+        self.assertEqual(status, "status: " + expected.status)
+        self.assertEqual(json.loads(events), list(expected.events))
+        self.assertEqual(self.client.inspect(expected.run_id).events, expected.events)
+
+    def test_repeated_commands_recover_one_approved_check_after_input_loss(self):
+        self.work = self.work.with_name("operator's trial")
+        pending = self.begin()
+        self.assert_recovery_hint("start", pending)
+        done = self.review(["approve", "Synthetic approval"])
+        self.assertEqual(done.status, "completed")
+        self.package.unlink()
+        for action in ("start", "review", "deny"):
+            self.assert_recovery_hint(action, done)
+        self.calls.assert_called_once()
+
+    def test_repeated_commands_preserve_types_denial_without_snapshot(self):
+        self.prepare_types()
+        pending = self.begin("types")
+        self.types.unlink()
+        self.assert_recovery_hint("start", pending)
+        self.args.command = "deny"
+        denied = self.review(["deny", "Synthetic refusal"])
+        self.assertIn("ApprovalDenied", json.dumps(denied.events))
+        self.assertNotIn("SkillInvocationRequested", json.dumps(denied.events))
+        for action in ("start", "review", "deny"):
+            self.assert_recovery_hint(action, denied)
+
+    def test_start_does_not_open_existing_state_or_follow_linked_directory(self):
+        args = SimpleNamespace(command="start", repo=self.repo, work=self.work, check="lock")
+        self.work.mkdir()
+        with patch.object(example, "WorkflowOS") as kernel, patch.object(example, "snapshot") as read:
+            with self.assertRaisesRegex(ValueError, "original trusted directory"):
+                example.run(args)
+            self.assertEqual(list(self.work.iterdir()), [])
+            args.work = self.work.with_name("linked")
+            args.work.symlink_to(self.work, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "new private work directory"):
+                example.run(args)
+            kernel.assert_not_called()
+            read.assert_not_called()
+
     def test_locator_before_dispatch_is_not_evidence_of_a_run(self):
         args = SimpleNamespace(command="start", repo=self.repo, work=self.work, check="lock")
         with patch.object(WorkflowOS, "run", side_effect=InterruptedError) as dispatch:
